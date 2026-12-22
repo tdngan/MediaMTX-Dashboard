@@ -146,6 +146,11 @@ class MediaMtxApiClient {
             val tracksArr = obj.optJSONArray("tracks") ?: JSONArray()
             val tracks = List(tracksArr.length()) { idx -> tracksArr.optString(idx) }
                 .filter { it.isNotBlank() }
+            // Codec video: ưu tiên tracks2 (API v1.22+, object có codec), fallback tracks (mảng string)
+            val videoCodec = obj.optJSONArray("tracks2")?.optJSONObject(0)
+                ?.optString("codec")
+                ?.takeIf { it.isNotBlank() }
+                ?: tracks.firstOrNull()
 
             val readersArr = obj.optJSONArray("readers") ?: JSONArray()
             val readers = ArrayList<PathReader>(readersArr.length())
@@ -167,6 +172,7 @@ class MediaMtxApiClient {
                     ready = obj.optBoolean("ready", false),
                     readyTime = obj.optString("readyTime").takeIf { !obj.isNull("readyTime") && it.isNotBlank() },
                     tracks = tracks,
+                    videoCodec = videoCodec,
                     bytesReceived = obj.optLong("bytesReceived", 0L),
                     bytesSent = obj.optLong("bytesSent", 0L),
                     readers = readers,

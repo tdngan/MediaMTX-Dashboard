@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -95,6 +96,7 @@ import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxTheme
 fun VideoPreviewCard(
     profile: ServerProfileEntity?,
     preview: PreviewState,
+    pathCodec: String? = null,
     onSelectProtocol: (StreamProtocol) -> Unit,
     onCustomUrlSubmit: (String) -> Unit,
     onReload: () -> Unit,
@@ -109,6 +111,13 @@ fun VideoPreviewCard(
     // nên an toàn khi gửi.
     val authHeader =
         if (preview.protocol == StreamProtocol.CUSTOM) null else profile?.basicAuthHeader()
+    // Cảnh báo H265/HEVC qua RTSP: media3 (ExoPlayer) chỉ đảm bảo H264/AAC/AC3 cho
+    // RTSP; H265 qua RTSP thường bị client tự ngắt ngay sau khi bắt đầu phát, trong
+    // khi HLS xem H265 bình thường (giải mã HEVC bằng phần cứng).
+    val hevcRtspWarning = preview.protocol == StreamProtocol.RTSP &&
+        !pathCodec.isNullOrBlank() &&
+        (pathCodec.contains("265", ignoreCase = true) ||
+            pathCodec.contains("hevc", ignoreCase = true))
     var isFullscreen by remember { mutableStateOf(false) }
     var showCustomUrlDialog by remember { mutableStateOf(false) }
 
@@ -207,6 +216,32 @@ fun VideoPreviewCard(
                                 ),
                                 modifier = Modifier.testTag("preview_proto_${proto.name.lowercase()}"),
                             )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = hevcRtspWarning) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = MtxTheme.colors.warning,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Path này dùng H265/HEVC — RTSP không ổn định với H265 trên trình phát của app; HLS vẫn xem bình thường.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onSelectProtocol(StreamProtocol.HLS) }) {
+                                Text("Chuyển HLS", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
 

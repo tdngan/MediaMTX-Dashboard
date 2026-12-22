@@ -250,6 +250,7 @@ fun DashboardScreen(
                 VideoPreviewCard(
                     profile = state.activeProfile,
                     preview = state.preview,
+                    pathCodec = state.runtimePaths.find { it.name == state.preview.pathName }?.videoCodec,
                     onSelectProtocol = onSelectPreviewProtocol,
                     onCustomUrlSubmit = onCustomPreviewUrl,
                     onReload = onReloadPreview,

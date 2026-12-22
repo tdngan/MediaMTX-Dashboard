@@ -22,6 +22,7 @@ data class PathRuntimeItem(
     val ready: Boolean,
     val readyTime: String?,
     val tracks: List<String>,
+    val videoCodec: String? = null,
     val bytesReceived: Long,
     val bytesSent: Long,
     val readers: List<PathReader>,
