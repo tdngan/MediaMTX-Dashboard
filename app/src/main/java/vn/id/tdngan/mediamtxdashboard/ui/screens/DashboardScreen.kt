@@ -476,6 +476,18 @@ private fun StudioHeroBanner(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    state.serverInfo?.let { info ->
+                        Text(
+                            text = buildString {
+                                append("Server ${info.version}")
+                                info.uptimeLabel?.let { append(" • chạy $it") }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 Row(

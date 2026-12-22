@@ -8,6 +8,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.StreamProtocol
 import vn.id.tdngan.mediamtxdashboard.data.model.TelemetryAggregate
@@ -61,6 +62,7 @@ data class MainUiState(
     val pathConfigs: List<PathConfigItem> = emptyList(),
     val sessions: List<SessionItem> = emptyList(),
     val globalConfig: GlobalConfigSnapshot? = null,
+    val serverInfo: ServerInfo? = null,
     val searchQuery: String = "",
     val pathFilter: PathFilter = PathFilter.ALL,
     val preview: PreviewState = PreviewState(),
@@ -99,6 +101,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (active != null && active.id != prevId) {
                     repository.resetTelemetry()
+                    _uiState.update { it.copy(serverInfo = null) }
                     restartPolling(active)
                 } else if (active == null) {
                     stopPolling()
@@ -109,6 +112,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             pathConfigs = emptyList(),
                             sessions = emptyList(),
                             globalConfig = null,
+                            serverInfo = null,
                             telemetry = TelemetryAggregate(),
                         )
                     }
@@ -326,6 +330,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val globalCfg = if (includeHeavy && (_uiState.value.globalConfig == null || manual)) {
                 runCatching { repository.fetchGlobalConfig(profile) }.getOrNull()
             } else null
+            val serverInfo = if (includeHeavy && (_uiState.value.serverInfo == null || manual)) {
+                runCatching { repository.fetchServerInfo(profile) }.getOrNull()
+            } else null
 
             _uiState.update { state ->
                 val currentPreviewPath = state.preview.pathName
@@ -345,6 +352,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     pathConfigs = configs ?: state.pathConfigs,
                     sessions = sessions ?: state.sessions,
                     globalConfig = globalCfg ?: state.globalConfig,
+                    serverInfo = serverInfo ?: state.serverInfo,
                     preview = state.preview.copy(pathName = autoPickedPath),
                 )
             }

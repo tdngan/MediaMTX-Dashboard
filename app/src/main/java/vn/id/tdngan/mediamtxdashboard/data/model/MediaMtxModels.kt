@@ -1,6 +1,8 @@
 package vn.id.tdngan.mediamtxdashboard.data.model
 
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 data class PathSource(
     val type: String,
@@ -144,6 +146,14 @@ data class GlobalConfigSnapshot(
     val rawJson: String = "{}",
 )
 
+data class ServerInfo(
+    val version: String,
+    val started: String?,
+) {
+    val uptimeLabel: String?
+        get() = FormatUtils.formatUptime(FormatUtils.parseIsoOffsetToEpochMs(started))
+}
+
 enum class StreamProtocol(val label: String) {
     HLS("HLS"),
     RTSP("RTSP"),
@@ -244,5 +254,54 @@ object FormatUtils {
     fun shortReadyTime(iso: String?): String {
         if (iso.isNullOrBlank()) return "—"
         return iso.substringAfter('T', iso).substringBefore('.').substringBefore('Z')
+    }
+
+    /**
+     * Parse ISO-8601 kiểu Go ("2026-12-22T12:54:02.98399+07:00") sang epoch millis
+     * mà không dùng java.time (minSdk 24, chưa bật desugaring).
+     */
+    fun parseIsoOffsetToEpochMs(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching {
+            val tIdx = raw.indexOf('T')
+            if (tIdx <= 0) return@runCatching null
+            var rest = raw.substring(tIdx + 1)
+            var offsetSec = 0
+            when {
+                rest.endsWith("Z") -> rest = rest.dropLast(1)
+                rest.length >= 6 && (rest[rest.length - 6] == '+' || rest[rest.length - 6] == '-') -> {
+                    val sign = if (rest[rest.length - 6] == '+') 1 else -1
+                    val oh = rest.substring(rest.length - 5, rest.length - 3).toInt()
+                    val om = rest.substring(rest.length - 2).toInt()
+                    offsetSec = sign * (oh * 3600 + om * 60)
+                    rest = rest.substring(0, rest.length - 6)
+                }
+                else -> return@runCatching null
+            }
+            val dot = rest.indexOf('.')
+            if (dot >= 0) rest = rest.substring(0, dot)
+            val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+            sdf.timeZone = TimeZone.getTimeZone("UTC")
+            val wallUtc = sdf.parse(raw.substring(0, tIdx) + "T" + rest)?.time ?: return@runCatching null
+            wallUtc - offsetSec * 1000L
+        }.getOrNull()
+    }
+
+    /** Uptime từ thời điểm start (epoch millis) → "3h 24m", "2d 5h", "5m", "<1m". */
+    fun formatUptime(startedEpochMs: Long?, nowMs: Long = System.currentTimeMillis()): String? {
+        if (startedEpochMs == null) return null
+        var sec = (nowMs - startedEpochMs) / 1000
+        if (sec < 0) return null // lệch đồng hồ máy điện thoại vs server — ẩn cho đỡ nhiễu
+        val d = sec / 86400
+        sec %= 86400
+        val h = sec / 3600
+        sec %= 3600
+        val m = sec / 60
+        return when {
+            d > 0 -> "${d}d ${h}h"
+            h > 0 -> "${h}h ${m}m"
+            m > 0 -> "${m}m"
+            else -> "<1m"
+        }
     }
 }

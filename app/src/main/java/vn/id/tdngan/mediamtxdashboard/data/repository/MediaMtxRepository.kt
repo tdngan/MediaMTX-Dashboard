@@ -9,6 +9,7 @@ import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.TelemetryAggregate
 import vn.id.tdngan.mediamtxdashboard.data.remote.BitrateCalculator
@@ -93,6 +94,9 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun fetchGlobalConfig(profile: ServerProfileEntity): GlobalConfigSnapshot =
         api.getGlobalConfig(profile)
+
+    suspend fun fetchServerInfo(profile: ServerProfileEntity): ServerInfo =
+        api.getServerInfo(profile)
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) =
         api.patchGlobalConfig(profile, patchJson)

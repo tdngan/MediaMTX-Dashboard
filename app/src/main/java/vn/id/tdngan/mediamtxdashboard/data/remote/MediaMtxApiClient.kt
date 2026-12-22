@@ -6,6 +6,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathSource
+import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionProtocol
 import kotlinx.coroutines.Dispatchers
@@ -317,6 +318,16 @@ class MediaMtxApiClient {
             readTimeout = obj.optString("readTimeout", "10s"),
             writeTimeout = obj.optString("writeTimeout", "10s"),
             rawJson = obj.toString(2),
+        )
+    }
+
+    suspend fun getServerInfo(profile: ServerProfileEntity): ServerInfo {
+        val text = execute(profile, "/v3/info")
+            ?: throw MediaMtxApiException("Không nhận được thông tin máy chủ")
+        val obj = JSONObject(text)
+        return ServerInfo(
+            version = obj.optString("version", "?"),
+            started = obj.optString("started").takeIf { it.isNotBlank() },
         )
     }
 
