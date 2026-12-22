@@ -115,7 +115,9 @@ fun ServerProfileSheet(
             }
 
             Text(
-                text = "Đảm bảo mục `api: yes` đã được bật trong mediamtx.yml (mặc định cổng 9997).",
+                text = "Đảm bảo mục `api: yes` đã được bật trong mediamtx.yml (mặc định cổng 9997). " +
+                    "Nếu máy chủ giới hạn IP: thêm IP của thiết bị này vào danh sách `ips` " +
+                    "của user có quyền `api` trong `authInternalUsers`.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

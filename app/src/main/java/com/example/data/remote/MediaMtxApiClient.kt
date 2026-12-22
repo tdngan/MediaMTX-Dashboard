@@ -84,16 +84,22 @@ class MediaMtxApiClient {
                 if (allow404 && response.code == 404) {
                     return@withContext null
                 }
+                val serverErr = runCatching {
+                    JSONObject(text).optString("error").takeIf { it.isNotBlank() }
+                }.getOrNull()
                 val errMsg = when (response.code) {
-                    401 -> "Sai tài khoản hoặc mật khẩu API (401)"
+                    401 -> if (serverErr != null) {
+                        // MediaMTX trả "authentication error" khi sai IP hoặc thiếu
+                        // quyền 'api', không chỉ khi sai mật khẩu -> báo rõ nguyên nhân.
+                        "MediaMTX từ chối xác thực (401): $serverErr. Thường do IP thiết bị " +
+                            "không nằm trong 'ips' của user có quyền 'api' (mặc định MediaMTX " +
+                            "chỉ mở API cho 127.0.0.1/::1). Kiểm tra 'authInternalUsers' trong mediamtx.yml."
+                    } else {
+                        "Sai tài khoản hoặc mật khẩu API (401)"
+                    }
                     403 -> "Không có quyền truy cập API (403)"
                     404 -> "Không tìm thấy endpoint $endpoint (404)"
-                    else -> {
-                        val parsedErr = runCatching {
-                            JSONObject(text).optString("error").takeIf { it.isNotBlank() }
-                        }.getOrNull()
-                        parsedErr ?: "Máy chủ trả về lỗi HTTP ${response.code}"
-                    }
+                    else -> serverErr ?: "Máy chủ trả về lỗi HTTP ${response.code}"
                 }
                 throw MediaMtxApiException(errMsg, response.code)
             }
