@@ -301,6 +301,50 @@ fun SessionsScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
 
+                            // #6: chẩn đoán WebRTC — trạng thái peerConnection, ICE candidates
+                            // và thống kê RTP (chỉ hiện khi server trả các trường này).
+                            session.webrtcDiagnostics?.let { w ->
+                                val estColor = when (w.peerConnectionEstablished) {
+                                    true -> mtx.live
+                                    false -> mtx.danger
+                                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                val jitterText = w.inboundRtpJitter?.let {
+                                    String.format(Locale.US, "%.1f", it)
+                                } ?: "—"
+                                val lossColor = if ((w.inboundRtpPacketsLost ?: 0) > 0) {
+                                    mtx.warning
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "PeerConnection: " + when (w.peerConnectionEstablished) {
+                                            true -> "đã thiết lập ✓"
+                                            false -> "CHƯA thiết lập ✗"
+                                            null -> "—"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = estColor,
+                                    )
+                                    if (w.localCandidate != null || w.remoteCandidate != null) {
+                                        Text(
+                                            text = "ICE: ${w.localCandidate ?: "—"} → ${w.remoteCandidate ?: "—"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Gói vào: ${w.inboundRtpPackets ?: 0} (mất ${w.inboundRtpPacketsLost ?: 0}, jitter $jitterText) • gói ra: ${w.outboundRtpPackets ?: 0}" +
+                                            (w.outboundFramesDiscarded?.takeIf { it > 0 }?.let { " • khung loại: $it" } ?: ""),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = lossColor,
+                                    )
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

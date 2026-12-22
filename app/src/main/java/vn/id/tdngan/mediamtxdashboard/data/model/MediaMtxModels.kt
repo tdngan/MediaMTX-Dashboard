@@ -152,9 +152,25 @@ data class SessionItem(
     val created: String?,
     val bytesReceived: Long,
     val bytesSent: Long,
+    // Chỉ có khi protocol == WEBRTC (#6) — server cũ không có các trường này thì null.
+    val webrtcDiagnostics: WebRTCDiagnostics? = null,
 ) {
     val canKick: Boolean get() = protocol.kickEndpoint.isNotBlank()
 }
+
+// Chẩn đoán WebRTC (#6) — từ /v3/webrtc/sessions/list (MediaMTX >= 1.22).
+// Đã test thực tế với WHIP/WHEP từ trình duyệt thật (session publish + read đều đủ trường):
+// localCandidate/remoteCandidate dạng 'type/proto/ip/port' (vd: host/udp/10.0.0.9/8189).
+data class WebRTCDiagnostics(
+    val peerConnectionEstablished: Boolean?,
+    val localCandidate: String?,
+    val remoteCandidate: String?,
+    val inboundRtpPackets: Long?,
+    val inboundRtpPacketsLost: Long?,
+    val inboundRtpJitter: Double?,
+    val outboundRtpPackets: Long?,
+    val outboundFramesDiscarded: Long?,
+)
 
 // Chỉ số chất lượng link SRT (#5 SRT monitor) — từ /v3/srt/conns/list (MediaMTX >= 1.22).
 // Lưu ý: mbpsMaxBW = -1 nghĩa là không giới hạn (không đưa vào model); msRTT có thể cực nhỏ

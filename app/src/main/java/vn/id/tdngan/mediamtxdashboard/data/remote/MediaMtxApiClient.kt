@@ -18,6 +18,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionProtocol
 import vn.id.tdngan.mediamtxdashboard.data.model.SrtConnStats
+import vn.id.tdngan.mediamtxdashboard.data.model.WebRTCDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -286,6 +287,7 @@ class MediaMtxApiClient {
                         // HLS session chi co outboundBytes; phan con lai dung bytesReceived/bytesSent.
                         bytesReceived = obj.optLong("bytesReceived", obj.optLong("inboundBytes", 0L)),
                         bytesSent = obj.optLong("bytesSent", obj.optLong("outboundBytes", 0L)),
+                        webrtcDiagnostics = if (protocol == SessionProtocol.WEBRTC) parseWebRtcDiagnostics(obj) else null,
                     )
                 )
             }
@@ -366,6 +368,23 @@ class MediaMtxApiClient {
             retransmits = l("packetsReceivedRetrans"),
             bytesSent = l("bytesSent"),
             bytesReceived = l("bytesReceived"),
+        )
+    }
+
+    // Chẩn đoán WebRTC (#6): chỉ lấy trường thiết yếu; server cũ không có -> trả null.
+    private fun parseWebRtcDiagnostics(obj: JSONObject): WebRTCDiagnostics? {
+        if (!obj.has("peerConnectionEstablished") && !obj.has("localCandidate")) return null
+        fun d(key: String) = (obj.opt(key) as? Number)?.toDouble()
+        fun l(key: String) = (obj.opt(key) as? Number)?.toLong()
+        return WebRTCDiagnostics(
+            peerConnectionEstablished = obj.opt("peerConnectionEstablished") as? Boolean,
+            localCandidate = obj.optString("localCandidate").takeIf { it.isNotBlank() },
+            remoteCandidate = obj.optString("remoteCandidate").takeIf { it.isNotBlank() },
+            inboundRtpPackets = l("inboundRTPPackets"),
+            inboundRtpPacketsLost = l("inboundRTPPacketsLost"),
+            inboundRtpJitter = d("inboundRTPPacketsJitter"),
+            outboundRtpPackets = l("outboundRTPPackets"),
+            outboundFramesDiscarded = l("outboundFramesDiscarded"),
         )
     }
 
