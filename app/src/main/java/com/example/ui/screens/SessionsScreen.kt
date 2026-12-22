@@ -81,7 +81,7 @@ fun SessionsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Phiên kết nối", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "Giám sát & ngắt kết nối RTSP, RTMP, WebRTC, SRT, HLS",
+                            "Giám sát & ngắt kết nối RTSP, RTMP, WebRTC, SRT, HLS, MoQ",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -190,6 +190,7 @@ fun SessionsScreen(
                                             SessionProtocol.WEBRTC -> mtx.live
                                             SessionProtocol.SRT -> mtx.accentAlt
                                             SessionProtocol.HLS -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            SessionProtocol.MOQ -> MaterialTheme.colorScheme.tertiary
                                         },
                                         container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     )

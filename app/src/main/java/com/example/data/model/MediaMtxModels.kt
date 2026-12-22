@@ -42,14 +42,71 @@ data class PathConfigItem(
     val rawJson: String = "{}",
 )
 
-enum class SessionProtocol(val label: String, val kickEndpoint: String?) {
-    RTSP("RTSP", "rtspsessions"),
-    RTSPS("RTSPS", "rtspssessions"),
-    RTMP("RTMP", "rtmpconns"),
-    RTMPS("RTMPS", "rtmpsconns"),
-    WEBRTC("WebRTC", "webrtcsessions"),
-    SRT("SRT", "srtconns"),
-    HLS("HLS", null),
+enum class SessionProtocol(
+    val label: String,
+    val listEndpoint: String,
+    val legacyListEndpoint: String?,
+    val kickEndpoint: String,
+    val legacyKickEndpoint: String?,
+) {
+    // MediaMTX >= 1.22: /v3/<proto>/sessions|conns/... (OpenAPI 60 operations).
+    // Endpoint 'legacy' chi duoc dung khi server cu tra 404 ve endpoint moi.
+    RTSP(
+        "RTSP",
+        "/v3/rtsp/sessions/list",
+        "/v3/rtspsessions/list",
+        "/v3/rtsp/sessions/kick/",
+        "/v3/rtspsessions/kick/",
+    ),
+    RTSPS(
+        "RTSPS",
+        "/v3/rtsps/sessions/list",
+        "/v3/rtspssessions/list",
+        "/v3/rtsps/sessions/kick/",
+        "/v3/rtspssessions/kick/",
+    ),
+    RTMP(
+        "RTMP",
+        "/v3/rtmp/conns/list",
+        "/v3/rtmpconns/list",
+        "/v3/rtmp/conns/kick/",
+        "/v3/rtmpconns/kick/",
+    ),
+    RTMPS(
+        "RTMPS",
+        "/v3/rtmps/conns/list",
+        "/v3/rtmpsconns/list",
+        "/v3/rtmps/conns/kick/",
+        "/v3/rtmpsconns/kick/",
+    ),
+    WEBRTC(
+        "WebRTC",
+        "/v3/webrtc/sessions/list",
+        "/v3/webrtcsessions/list",
+        "/v3/webrtc/sessions/kick/",
+        "/v3/webrtcsessions/kick/",
+    ),
+    SRT(
+        "SRT",
+        "/v3/srt/conns/list",
+        "/v3/srtconns/list",
+        "/v3/srt/conns/kick/",
+        "/v3/srtconns/kick/",
+    ),
+    HLS(
+        "HLS",
+        "/v3/hls/sessions/list",
+        "/v3/hlsmuxers/list",
+        "/v3/hls/sessions/kick/",
+        null,
+    ),
+    MOQ(
+        "MoQ",
+        "/v3/moq/sessions/list",
+        null,
+        "/v3/moq/sessions/kick/",
+        null,
+    ),
 }
 
 data class SessionItem(
@@ -62,7 +119,7 @@ data class SessionItem(
     val bytesReceived: Long,
     val bytesSent: Long,
 ) {
-    val canKick: Boolean get() = protocol.kickEndpoint != null
+    val canKick: Boolean get() = protocol.kickEndpoint.isNotBlank()
 }
 
 data class GlobalConfigSnapshot(
@@ -159,6 +216,11 @@ object FormatUtils {
         "srtSource" -> "SRT Source"
         "udpSource" -> "UDP"
         "rpiCameraSource" -> "RPi Cam"
+        "moqSession" -> "MoQ"
+        "moqSource" -> "MoQ Source"
+        "mpegtsSource" -> "MPEG-TS"
+        "rtpSource" -> "RTP"
+        "redirect" -> "Redirect"
         null, "" -> "Chờ nguồn"
         else -> raw
     }
@@ -168,9 +230,14 @@ object FormatUtils {
         "rtspsSession" -> "RTSPS"
         "rtmpConn" -> "RTMP"
         "rtmpsConn" -> "RTMPS"
-        "hlsMuxer" -> "HLS"
+        "hlsSession" -> "HLS"
+        "hlsMuxer" -> "HLS" // server cu
         "webRTCSession" -> "WebRTC"
         "srtConn" -> "SRT"
+        "rtspConn" -> "RTSP"
+        "rtspsConn" -> "RTSPS"
+        "moqSession" -> "MoQ"
+        "hidden" -> "Ẩn"
         else -> raw
     }
 

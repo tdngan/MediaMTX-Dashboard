@@ -193,9 +193,11 @@ class MediaMtxApiClient {
     }
 
     suspend fun addPathConfig(profile: ServerProfileEntity, item: PathConfigItem) {
+        val source = item.source.trim().ifBlank { "publisher" }
         val payload = JSONObject().apply {
-            if (item.source.isNotBlank()) put("source", item.source.trim())
-            put("sourceOnDemand", item.sourceOnDemand)
+            put("source", source)
+            // MediaMTX >= 1.22 tra 400 ('sourceOnDemand' is useless) khi source la 'publisher'.
+            put("sourceOnDemand", if (source == "publisher") false else item.sourceOnDemand)
             put("record", item.record)
             if (item.recordFormat.isNotBlank()) put("recordFormat", item.recordFormat)
             put("runOnInit", item.runOnInit.trim())
@@ -211,9 +213,11 @@ class MediaMtxApiClient {
     }
 
     suspend fun patchPathConfig(profile: ServerProfileEntity, item: PathConfigItem) {
+        val source = item.source.trim().ifBlank { "publisher" }
         val payload = JSONObject().apply {
-            put("source", item.source.trim().ifBlank { "publisher" })
-            put("sourceOnDemand", item.sourceOnDemand)
+            put("source", source)
+            // MediaMTX >= 1.22 tra 400 ('sourceOnDemand' is useless) khi source la 'publisher'.
+            put("sourceOnDemand", if (source == "publisher") false else item.sourceOnDemand)
             put("record", item.record)
             if (item.recordFormat.isNotBlank()) put("recordFormat", item.recordFormat)
             put("runOnInit", item.runOnInit.trim())
@@ -238,18 +242,16 @@ class MediaMtxApiClient {
 
     suspend fun listAllSessions(profile: ServerProfileEntity): List<SessionItem> {
         val sessions = mutableListOf<SessionItem>()
-        val endpoints = listOf(
-            "/v3/rtspsessions/list?page=0&itemsPerPage=200" to SessionProtocol.RTSP,
-            "/v3/rtspssessions/list?page=0&itemsPerPage=200" to SessionProtocol.RTSPS,
-            "/v3/rtmpconns/list?page=0&itemsPerPage=200" to SessionProtocol.RTMP,
-            "/v3/rtmpsconns/list?page=0&itemsPerPage=200" to SessionProtocol.RTMPS,
-            "/v3/webrtcsessions/list?page=0&itemsPerPage=200" to SessionProtocol.WEBRTC,
-            "/v3/srtconns/list?page=0&itemsPerPage=200" to SessionProtocol.SRT,
-            "/v3/hlsmuxers/list?page=0&itemsPerPage=200" to SessionProtocol.HLS,
-        )
-        for ((endpoint, protocol) in endpoints) {
+        for (protocol in SessionProtocol.entries) {
+            // MediaMTX >= 1.22 dung endpoint /v3/<proto>/...; server cu (404) thi lu lui endpoint cu.
             val text = runCatching {
-                execute(profile, endpoint, allow404 = true)
+                val fresh = execute(profile, "${protocol.listEndpoint}?page=0&itemsPerPage=200", allow404 = true)
+                if (fresh != null) {
+                    fresh
+                } else {
+                    protocol.legacyListEndpoint
+                        ?.let { execute(profile, "$it?page=0&itemsPerPage=200", allow404 = true) }
+                }
             }.getOrNull() ?: continue
             val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
             val items = root.optJSONArray("items") ?: continue
@@ -265,8 +267,9 @@ class MediaMtxApiClient {
                         path = obj.optString("path", "—"),
                         created = obj.optString("created").takeIf { !obj.isNull("created") && it.isNotBlank() }
                             ?: obj.optString("lastRequest").takeIf { !obj.isNull("lastRequest") && it.isNotBlank() },
-                        bytesReceived = obj.optLong("bytesReceived", 0L),
-                        bytesSent = obj.optLong("bytesSent", 0L),
+                        // HLS session chi co outboundBytes; phan con lai dung bytesReceived/bytesSent.
+                        bytesReceived = obj.optLong("bytesReceived", obj.optLong("inboundBytes", 0L)),
+                        bytesSent = obj.optLong("bytesSent", obj.optLong("outboundBytes", 0L)),
                     )
                 )
             }
@@ -275,13 +278,19 @@ class MediaMtxApiClient {
     }
 
     suspend fun kickSession(profile: ServerProfileEntity, session: SessionItem) {
-        val segment = session.protocol.kickEndpoint
-            ?: throw MediaMtxApiException("HLS Muxer không hỗ trợ ngắt kết nối trực tiếp")
-        execute(
-            profile = profile,
-            endpoint = "/v3/$segment/kick/${encodePathName(session.id)}",
-            method = "POST",
-        )
+        val protocol = session.protocol
+        val id = encodePathName(session.id)
+        val freshError = runCatching {
+            execute(profile, "${protocol.kickEndpoint}$id", method = "POST")
+        }.exceptionOrNull()
+        if (freshError == null) return
+        // Server cu khong co endpoint moi (404) -> thu lai voi endpoint cu neu con ton tai.
+        val legacy = protocol.legacyKickEndpoint
+        if (legacy != null && freshError is MediaMtxApiException && freshError.statusCode == 404) {
+            execute(profile, "$legacy$id", method = "POST")
+            return
+        }
+        throw freshError
     }
 
     suspend fun getGlobalConfig(profile: ServerProfileEntity): GlobalConfigSnapshot {

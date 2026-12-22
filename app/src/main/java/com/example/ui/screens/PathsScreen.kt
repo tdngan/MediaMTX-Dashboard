@@ -351,9 +351,20 @@ private fun PathConfigDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Kéo nguồn khi có người xem (On-Demand)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    // MediaMTX >= 1.22 tu choi sourceOnDemand=true khi source la 'publisher' (400).
+                    val onDemandApplicable = source.trim().isNotBlank() && source.trim() != "publisher"
+                    Text(
+                        text = if (onDemandApplicable) "Kéo nguồn khi có người xem (On-Demand)"
+                        else "Kéo nguồn khi có người xem (chỉ áp dụng khi source là URL ngoài)",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Switch(checked = sourceOnDemand, onCheckedChange = { sourceOnDemand = it })
+                    Switch(
+                        checked = sourceOnDemand && onDemandApplicable,
+                        enabled = onDemandApplicable,
+                        onCheckedChange = { sourceOnDemand = it },
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
