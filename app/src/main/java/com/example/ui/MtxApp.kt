@@ -48,7 +48,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.PathsScreen
 import com.example.ui.screens.SessionsScreen
 import com.example.ui.state.MainViewModel
-import com.example.ui.theme.MtxControlTheme
+import com.example.ui.theme.MtxDashboardTheme
 import kotlinx.coroutines.launch
 
 enum class AppDestination(
@@ -64,7 +64,7 @@ enum class AppDestination(
 }
 
 @Composable
-fun MtxControlApp(viewModel: MainViewModel = viewModel()) {
+fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -78,7 +78,7 @@ fun MtxControlApp(viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    MtxControlTheme(darkTheme = uiState.darkTheme) {
+    MtxDashboardTheme(darkTheme = uiState.darkTheme) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 600.dp
 

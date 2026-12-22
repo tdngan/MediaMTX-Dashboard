@@ -142,7 +142,7 @@ private val MtxShapes = Shapes(
 )
 
 @Composable
-fun MtxControlTheme(
+fun MtxDashboardTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {

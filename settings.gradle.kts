@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "MTX Control"
+rootProject.name = "MediaMTX Dashboard"
 
 include(":app")

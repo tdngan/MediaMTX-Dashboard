@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MTX Control</string>
+    <string name="app_name">MediaMTX Dashboard</string>
     <string name="nav_dashboard">Tổng quan</string>
     <string name="nav_paths">Paths</string>
     <string name="nav_sessions">Phiên</string>

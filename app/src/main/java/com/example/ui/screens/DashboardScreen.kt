@@ -452,7 +452,7 @@ private fun StudioHeroBanner(
                             )
                         }
                         Text(
-                            text = "MTX Control",
+                            text = "MediaMTX Dashboard",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                         )
