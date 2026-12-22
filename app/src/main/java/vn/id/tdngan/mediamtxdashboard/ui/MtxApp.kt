@@ -14,11 +14,13 @@ import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -49,6 +51,7 @@ import vn.id.tdngan.mediamtxdashboard.ui.screens.AuthScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.ConfigScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.DashboardScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.PathsScreen
+import vn.id.tdngan.mediamtxdashboard.ui.screens.RecordingsScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.SessionsScreen
 import vn.id.tdngan.mediamtxdashboard.ui.state.MainViewModel
 import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxDashboardTheme
@@ -64,6 +67,7 @@ enum class AppDestination(
     PATHS("paths", "Paths", Icons.Rounded.Route, Icons.Outlined.Route),
     SESSIONS("sessions", "Phiên", Icons.Rounded.People, Icons.Outlined.PeopleOutline),
     AUTH("auth", "Người dùng", Icons.Rounded.VerifiedUser, Icons.Outlined.VerifiedUser),
+    RECORDINGS("recordings", "Bản ghi", Icons.Rounded.Videocam, Icons.Outlined.Videocam),
     CONFIG("config", "Cấu hình", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
@@ -205,6 +209,14 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                     onLoad = viewModel::loadInternalUsers,
                                     onSaveUser = viewModel::saveInternalUser,
                                     onDeleteUser = viewModel::deleteInternalUser,
+                                    onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
+                                )
+                            }
+                            composable(AppDestination.RECORDINGS.route) {
+                                RecordingsScreen(
+                                    state = uiState,
+                                    onLoad = viewModel::loadRecordings,
+                                    onDeleteSegment = viewModel::deleteRecordingSegment,
                                     onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
                                 )
                             }

@@ -1,6 +1,7 @@
 package vn.id.tdngan.mediamtxdashboard.data.model
 
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -175,6 +176,16 @@ data class InternalUserInput(
     val permissions: List<InternalUserPermission>,
 )
 
+data class RecordingSegment(
+    val start: String,
+    val durationSeconds: Double?,
+)
+
+data class Recording(
+    val name: String,
+    val segments: List<RecordingSegment>,
+)
+
 enum class StreamProtocol(val label: String) {
     HLS("HLS"),
     RTSP("RTSP"),
@@ -323,6 +334,23 @@ object FormatUtils {
             h > 0 -> "${h}h ${m}m"
             m > 0 -> "${m}m"
             else -> "<1m"
+        }
+    }
+
+    /** "2026-12-22T14:58:51+07:00" → "22/12 14:58:51" theo giờ máy người dùng. */
+    fun formatSegmentStart(iso: String?): String {
+        val ms = parseIsoOffsetToEpochMs(iso) ?: return iso?.takeIf { it.isNotBlank() } ?: "—"
+        return SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(ms))
+    }
+
+    /** Duration (giây, double) → "5.9s" / "3m 12s" / "1h 05m"; null (MPEG-TS) → "—". */
+    fun formatDurationSeconds(sec: Double?): String {
+        if (sec == null) return "—"
+        val s = sec.toLong()
+        return when {
+            sec < 60 -> String.format(Locale.US, "%.1fs", sec)
+            s < 3600 -> "${s / 60}m ${(s % 60).toString().padStart(2, '0')}s"
+            else -> "${s / 3600}h ${((s % 3600) / 60).toString().padStart(2, '0')}m"
         }
     }
 }

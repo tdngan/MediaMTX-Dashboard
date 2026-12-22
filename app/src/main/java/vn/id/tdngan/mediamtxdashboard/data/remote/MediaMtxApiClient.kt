@@ -9,6 +9,8 @@ import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathSource
+import vn.id.tdngan.mediamtxdashboard.data.model.Recording
+import vn.id.tdngan.mediamtxdashboard.data.model.RecordingSegment
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionProtocol
@@ -396,6 +398,35 @@ class MediaMtxApiClient {
 
     suspend fun deleteInternalUser(profile: ServerProfileEntity, id: String) {
         execute(profile, "/v3/config/internal-users/delete/$id", method = "DELETE")
+    }
+
+    suspend fun listRecordings(profile: ServerProfileEntity): List<Recording> {
+        val text = execute(profile, "/v3/recordings/list?page=0&itemsPerPage=200")
+            ?: throw MediaMtxApiException("Không nhận được danh sách bản ghi")
+        val items = JSONObject(text).optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { i ->
+            val obj = items.optJSONObject(i) ?: return@mapNotNull null
+            val segs = obj.optJSONArray("segments")
+            Recording(
+                name = obj.optString("name"),
+                segments = if (segs == null) emptyList() else (0 until segs.length()).mapNotNull { j ->
+                    segs.optJSONObject(j)?.let { s ->
+                        RecordingSegment(
+                            start = s.optString("start"),
+                            durationSeconds = if (s.isNull("duration")) null else s.optDouble("duration"),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // 'start' phải là đúng chuỗi ISO-8601 server trả về (vd 2026-12-22T14:58:51+07:00),
+    // URL-encode vào query — server từ chối format khác với 400 (đã verify).
+    suspend fun deleteRecordingSegment(profile: ServerProfileEntity, path: String, start: String) {
+        val encPath = URLEncoder.encode(path, "UTF-8")
+        val encStart = URLEncoder.encode(start, "UTF-8")
+        execute(profile, "/v3/recordings/segments/delete?path=$encPath&start=$encStart", method = "DELETE")
     }
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) {

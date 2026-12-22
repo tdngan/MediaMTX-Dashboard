@@ -5,11 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
+import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
+import vn.id.tdngan.mediamtxdashboard.data.model.Recording
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.remote.MediaMtxApiException
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
@@ -69,6 +71,9 @@ data class MainUiState(
     val internalUsers: List<InternalUser> = emptyList(),
     val isLoadingInternalUsers: Boolean = false,
     val authUsersUnsupported: Boolean = false,
+    val recordings: List<Recording> = emptyList(),
+    val isLoadingRecordings: Boolean = false,
+    val recordingsUnsupported: Boolean = false,
     val searchQuery: String = "",
     val pathFilter: PathFilter = PathFilter.ALL,
     val preview: PreviewState = PreviewState(),
@@ -107,7 +112,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (active != null && active.id != prevId) {
                     repository.resetTelemetry()
-                    _uiState.update { it.copy(serverInfo = null, internalUsers = emptyList(), authUsersUnsupported = false) }
+                    _uiState.update {
+                        it.copy(
+                            serverInfo = null,
+                            internalUsers = emptyList(),
+                            authUsersUnsupported = false,
+                            recordings = emptyList(),
+                            recordingsUnsupported = false,
+                        )
+                    }
                     restartPolling(active)
                 } else if (active == null) {
                     stopPolling()
@@ -121,6 +134,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             serverInfo = null,
                             internalUsers = emptyList(),
                             authUsersUnsupported = false,
+                            recordings = emptyList(),
+                            recordingsUnsupported = false,
                             telemetry = TelemetryAggregate(),
                         )
                     }
@@ -475,6 +490,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 loadInternalUsers()
             } catch (e: Exception) {
                 _messages.tryEmit("Lỗi xóa user: ${e.message}")
+            }
+        }
+    }
+
+    fun loadRecordings() {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingRecordings = true, recordingsUnsupported = false) }
+            try {
+                val list = repository.fetchRecordings(profile)
+                _uiState.update { it.copy(recordings = list, isLoadingRecordings = false) }
+            } catch (e: Exception) {
+                // 404 = server cũ không có endpoint recordings → hiện hướng dẫn, không báo lỗi.
+                val unsupported = e is MediaMtxApiException && e.statusCode == 404
+                _uiState.update { it.copy(isLoadingRecordings = false, recordingsUnsupported = unsupported) }
+                if (!unsupported) _messages.tryEmit("Lỗi tải danh sách bản ghi: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteRecordingSegment(recordingName: String, segmentStart: String) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            try {
+                repository.deleteRecordingSegment(profile, recordingName, segmentStart)
+                _messages.tryEmit("Đã xóa segment ${FormatUtils.formatSegmentStart(segmentStart)}")
+                loadRecordings()
+            } catch (e: Exception) {
+                _messages.tryEmit("Lỗi xóa segment: ${e.message}")
             }
         }
     }

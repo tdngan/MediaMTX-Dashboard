@@ -11,6 +11,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
+import vn.id.tdngan.mediamtxdashboard.data.model.Recording
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.TelemetryAggregate
@@ -111,6 +112,12 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun deleteInternalUser(profile: ServerProfileEntity, id: String) =
         api.deleteInternalUser(profile, id)
+
+    suspend fun fetchRecordings(profile: ServerProfileEntity): List<Recording> =
+        api.listRecordings(profile)
+
+    suspend fun deleteRecordingSegment(profile: ServerProfileEntity, path: String, start: String) =
+        api.deleteRecordingSegment(profile, path, start)
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) =
         api.patchGlobalConfig(profile, patchJson)
