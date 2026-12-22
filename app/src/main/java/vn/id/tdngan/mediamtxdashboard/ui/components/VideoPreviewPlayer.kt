@@ -406,7 +406,10 @@ private fun ExoPlayerSurface(
                     // MediaMTX với authMethod: internal đòi Basic auth cho MỌI
                     // request HLS — cả playlist lẫn segment (segment không cred
                     // vẫn 401). Đã verify trên MediaMTX v1.22.1.
-                    authHeader?.let { addRequestProperty("Authorization", it) }
+                    // Lưu ý: Factory của media3 1.6.1 KHÔNG có addRequestProperty;
+                    // API đúng là setDefaultRequestProperties (thay cả map header,
+                    // áp dụng cho mọi request của các DataSource do factory tạo ra).
+                    authHeader?.let { setDefaultRequestProperties(mapOf("Authorization" to it)) }
                 }
             HlsMediaSource.Factory(httpFactory)
                 .setAllowChunklessPreparation(true)
