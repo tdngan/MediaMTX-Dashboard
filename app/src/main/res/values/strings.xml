@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">MTX Control</string>
+    <string name="nav_dashboard">Tổng quan</string>
+    <string name="nav_paths">Paths</string>
+    <string name="nav_sessions">Phiên</string>
+    <string name="nav_config">Cấu hình</string>
+    <string name="status_connected">Đã kết nối</string>
+    <string name="status_disconnected">Chưa kết nối</string>
+    <string name="status_connecting">Đang kết nối…</string>
+    <string name="status_error">Lỗi kết nối</string>
+    <string name="action_connect">Kết nối máy chủ</string>
+    <string name="action_refresh">Làm mới</string>
+    <string name="action_add_path">Thêm path</string>
+    <string name="action_kick">Ngắt kết nối</string>
+    <string name="action_preview">Xem trước</string>
+    <string name="action_save">Lưu</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="action_delete">Xóa</string>
+</resources>

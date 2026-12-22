@@ -1,0 +1,228 @@
+package com.example.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.ui.components.ServerProfileSheet
+import com.example.ui.screens.ConfigScreen
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.PathsScreen
+import com.example.ui.screens.SessionsScreen
+import com.example.ui.state.MainViewModel
+import com.example.ui.theme.MtxControlTheme
+import kotlinx.coroutines.launch
+
+enum class AppDestination(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+) {
+    DASHBOARD("dashboard", "Tổng quan", Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+    PATHS("paths", "Paths", Icons.Rounded.Route, Icons.Outlined.Route),
+    SESSIONS("sessions", "Phiên", Icons.Rounded.People, Icons.Outlined.PeopleOutline),
+    CONFIG("config", "Cấu hình", Icons.Rounded.Settings, Icons.Outlined.Settings),
+}
+
+@Composable
+fun MtxControlApp(viewModel: MainViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: AppDestination.DASHBOARD.route
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    MtxControlTheme(darkTheme = uiState.darkTheme) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 600.dp
+
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (!useRail) {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ) {
+                            AppDestination.entries.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        navController.navigate(dest.route) {
+                                            popUpTo(AppDestination.DASHBOARD.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = dest.label,
+                                        )
+                                    },
+                                    label = { Text(dest.label, maxLines = 1) },
+                                    modifier = Modifier.testTag("nav_${dest.route}"),
+                                )
+                            }
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    if (useRail) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.windowInsetsPadding(WindowInsets(0.dp)),
+                        ) {
+                            AppDestination.entries.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = {
+                                        navController.navigate(dest.route) {
+                                            popUpTo(AppDestination.DASHBOARD.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = dest.label,
+                                        )
+                                    },
+                                    label = { Text(dest.label, maxLines = 1) },
+                                    modifier = Modifier.testTag("rail_${dest.route}"),
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = AppDestination.DASHBOARD.route,
+                        ) {
+                            composable(AppDestination.DASHBOARD.route) {
+                                DashboardScreen(
+                                    state = uiState,
+                                    onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
+                                    onRefresh = viewModel::refreshNow,
+                                    onSearchChange = viewModel::setSearchQuery,
+                                    onFilterChange = viewModel::setPathFilter,
+                                    onSelectPreviewPath = viewModel::selectPreviewPath,
+                                    onSelectPreviewProtocol = viewModel::setPreviewProtocol,
+                                    onCustomPreviewUrl = viewModel::setCustomPreviewUrl,
+                                    onReloadPreview = viewModel::reloadPreview,
+                                    onTogglePreviewExpanded = viewModel::togglePreviewExpanded,
+                                    onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                )
+                            }
+                            composable(AppDestination.PATHS.route) {
+                                PathsScreen(
+                                    state = uiState,
+                                    onAddPath = viewModel::addPathConfig,
+                                    onUpdatePath = viewModel::updatePathConfig,
+                                    onDeletePath = viewModel::deletePathConfig,
+                                    onPreviewPath = { pathName ->
+                                        viewModel.selectPreviewPath(pathName)
+                                        navController.navigate(AppDestination.DASHBOARD.route) {
+                                            popUpTo(AppDestination.DASHBOARD.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
+                                )
+                            }
+                            composable(AppDestination.SESSIONS.route) {
+                                SessionsScreen(
+                                    state = uiState,
+                                    onRefresh = viewModel::refreshNow,
+                                    onKickSession = viewModel::kickSession,
+                                    onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
+                                )
+                            }
+                            composable(AppDestination.CONFIG.route) {
+                                ConfigScreen(
+                                    state = uiState,
+                                    onAddServer = { viewModel.openServerSheet(null) },
+                                    onEditServer = { profile -> viewModel.openServerSheet(profile) },
+                                    onSelectServer = viewModel::selectProfile,
+                                    onDeleteServer = viewModel::deleteProfile,
+                                    onToggleDarkTheme = viewModel::toggleDarkTheme,
+                                    onToggleAutoPoll = viewModel::toggleAutoPoll,
+                                    onReloadGlobalConfig = viewModel::reloadGlobalConfig,
+                                    onPatchGlobalConfig = viewModel::patchGlobalConfig,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (uiState.serverSheetVisible) {
+                ServerProfileSheet(
+                    editing = uiState.editingProfile,
+                    isTesting = uiState.isTestingConnection,
+                    testMessage = uiState.testResultMessage,
+                    onDismiss = viewModel::closeServerSheet,
+                    onTest = viewModel::testServerConnection,
+                    onSave = viewModel::saveAndConnectProfile,
+                )
+            }
+        }
+    }
+}

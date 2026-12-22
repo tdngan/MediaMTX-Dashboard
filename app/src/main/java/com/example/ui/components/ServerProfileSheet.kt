@@ -1,0 +1,290 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.example.data.local.ServerProfileEntity
+import com.example.ui.theme.MtxTheme
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ServerProfileSheet(
+    editing: ServerProfileEntity?,
+    isTesting: Boolean,
+    testMessage: String?,
+    onDismiss: () -> Unit,
+    onTest: (ServerProfileEntity) -> Unit,
+    onSave: (ServerProfileEntity) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var name by remember(editing) { mutableStateOf(editing?.name ?: "") }
+    var apiBaseUrl by remember(editing) { mutableStateOf(editing?.apiBaseUrl ?: "") }
+    var hlsPort by remember(editing) { mutableStateOf((editing?.hlsPort ?: 8888).toString()) }
+    var rtspPort by remember(editing) { mutableStateOf((editing?.rtspPort ?: 8554).toString()) }
+    var webrtcPort by remember(editing) { mutableStateOf((editing?.webrtcPort ?: 8889).toString()) }
+    var pollSeconds by remember(editing) { mutableStateOf((editing?.pollIntervalSeconds ?: 2).toString()) }
+    var username by remember(editing) { mutableStateOf(editing?.username ?: "") }
+    var password by remember(editing) { mutableStateOf(editing?.password ?: "") }
+    var useHttpsStreams by remember(editing) { mutableStateOf(editing?.useHttpsForStreams ?: false) }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    fun buildCandidate(): ServerProfileEntity {
+        return ServerProfileEntity(
+            id = editing?.id ?: 0L,
+            name = name.trim().ifBlank { "MediaMTX Server" },
+            apiBaseUrl = apiBaseUrl.trim(),
+            hlsPort = hlsPort.toIntOrNull()?.coerceIn(1, 65535) ?: 8888,
+            rtspPort = rtspPort.toIntOrNull()?.coerceIn(1, 65535) ?: 8554,
+            webrtcPort = webrtcPort.toIntOrNull()?.coerceIn(1, 65535) ?: 8889,
+            pollIntervalSeconds = pollSeconds.toIntOrNull()?.coerceIn(1, 30) ?: 2,
+            username = username.trim(),
+            password = password,
+            useHttpsForStreams = useHttpsStreams,
+            isActive = true,
+            lastConnectedAt = System.currentTimeMillis(),
+        )
+    }
+
+    val isValid = apiBaseUrl.trim().isNotEmpty()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Dns,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = if (editing == null) "Kết nối máy chủ MediaMTX" else "Sửa thông tin máy chủ",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
+
+            Text(
+                text = "Đảm bảo mục `api: yes` đã được bật trong mediamtx.yml (mặc định cổng 9997).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Tên hiển thị") },
+                placeholder = { Text("Studio LAN / Camera Kho") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("server_name_input"),
+            )
+
+            OutlinedTextField(
+                value = apiBaseUrl,
+                onValueChange = { apiBaseUrl = it },
+                label = { Text("Địa chỉ Control API *") },
+                placeholder = { Text("http://192.168.1.100:9997") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("server_url_input"),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = hlsPort,
+                    onValueChange = { hlsPort = it.filter(Char::isDigit) },
+                    label = { Text("Cổng HLS") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = rtspPort,
+                    onValueChange = { rtspPort = it.filter(Char::isDigit) },
+                    label = { Text("Cổng RTSP") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = webrtcPort,
+                    onValueChange = { webrtcPort = it.filter(Char::isDigit) },
+                    label = { Text("WebRTC") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Tài khoản (tùy chọn)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = pollSeconds,
+                    onValueChange = { pollSeconds = it.filter(Char::isDigit) },
+                    label = { Text("Chu kỳ (giây)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(0.7f),
+                )
+            }
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Mật khẩu (tùy chọn)") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Dùng HTTPS cho stream", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Áp dụng cho URL phát HLS và WebRTC",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = useHttpsStreams,
+                    onCheckedChange = { useHttpsStreams = it },
+                )
+            }
+
+            if (testMessage != null) {
+                val isOk = testMessage.startsWith("Kết nối thành công")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    if (isOk) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MtxTheme.colors.live,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = testMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isOk) MtxTheme.colors.live else MtxTheme.colors.danger,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onTest(buildCandidate()) },
+                    enabled = isValid && !isTesting,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("test_connection_button"),
+                ) {
+                    if (isTesting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text("Kiểm tra")
+                }
+                Button(
+                    onClick = { onSave(buildCandidate()) },
+                    enabled = isValid,
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .testTag("save_server_button"),
+                ) {
+                    Text("Lưu & Kết nối")
+                }
+            }
+        }
+    }
+}

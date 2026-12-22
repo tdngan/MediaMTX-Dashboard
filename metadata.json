@@ -1,0 +1,6 @@
+{
+  "name": "MTX Control",
+  "description": "Giao diện điều khiển máy chủ MediaMTX qua API v3 với Dashboard theo dõi path, bitrate, viewer và trình phát xem trước trực tiếp HLS/RTSP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

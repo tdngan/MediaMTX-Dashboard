@@ -1,0 +1,99 @@
+package com.example.data.repository
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.local.AppDatabase
+import com.example.data.local.ServerProfileEntity
+import com.example.data.model.GlobalConfigSnapshot
+import com.example.data.model.PathConfigItem
+import com.example.data.model.PathRuntimeItem
+import com.example.data.model.SessionItem
+import com.example.data.model.TelemetryAggregate
+import com.example.data.remote.BitrateCalculator
+import com.example.data.remote.MediaMtxApiClient
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+
+private val Context.mtxPrefs by preferencesDataStore(name = "mtx_control_prefs")
+
+class MediaMtxRepository(private val context: Context) {
+    private val dao = AppDatabase.getInstance(context).serverProfileDao()
+    private val api = MediaMtxApiClient()
+    private val bitrateCalculator = BitrateCalculator()
+
+    private val darkThemeKey = booleanPreferencesKey("dark_theme")
+
+    val darkThemeFlow: Flow<Boolean> = context.mtxPrefs.data.map { prefs ->
+        prefs[darkThemeKey] ?: true
+    }
+
+    suspend fun setDarkTheme(enabled: Boolean) {
+        context.mtxPrefs.edit { it[darkThemeKey] = enabled }
+    }
+
+    fun observeProfiles(): Flow<List<ServerProfileEntity>> = dao.observeAll()
+
+    suspend fun saveProfile(profile: ServerProfileEntity, setActive: Boolean): Long {
+        val savedId = if (profile.id == 0L) {
+            dao.insert(profile.copy(isActive = setActive))
+        } else {
+            dao.update(profile)
+            profile.id
+        }
+        if (setActive) {
+            dao.clearActive()
+            dao.markActive(savedId, System.currentTimeMillis())
+        }
+        return savedId
+    }
+
+    suspend fun selectActiveProfile(id: Long) {
+        dao.clearActive()
+        dao.markActive(id, System.currentTimeMillis())
+        bitrateCalculator.reset()
+    }
+
+    suspend fun deleteProfile(profile: ServerProfileEntity) {
+        dao.delete(profile)
+    }
+
+    fun resetTelemetry() {
+        bitrateCalculator.reset()
+    }
+
+    suspend fun testConnection(profile: ServerProfileEntity): Long = api.testConnection(profile)
+
+    suspend fun fetchRuntimePaths(
+        profile: ServerProfileEntity,
+    ): Pair<List<PathRuntimeItem>, TelemetryAggregate> {
+        val raw = api.listRuntimePaths(profile)
+        return bitrateCalculator.enrich(raw)
+    }
+
+    suspend fun fetchPathConfigs(profile: ServerProfileEntity): List<PathConfigItem> =
+        api.listPathConfigs(profile)
+
+    suspend fun addPathConfig(profile: ServerProfileEntity, item: PathConfigItem) =
+        api.addPathConfig(profile, item)
+
+    suspend fun patchPathConfig(profile: ServerProfileEntity, item: PathConfigItem) =
+        api.patchPathConfig(profile, item)
+
+    suspend fun deletePathConfig(profile: ServerProfileEntity, name: String) =
+        api.deletePathConfig(profile, name)
+
+    suspend fun fetchAllSessions(profile: ServerProfileEntity): List<SessionItem> =
+        api.listAllSessions(profile)
+
+    suspend fun kickSession(profile: ServerProfileEntity, session: SessionItem) =
+        api.kickSession(profile, session)
+
+    suspend fun fetchGlobalConfig(profile: ServerProfileEntity): GlobalConfigSnapshot =
+        api.getGlobalConfig(profile)
+
+    suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) =
+        api.patchGlobalConfig(profile, patchJson)
+}
