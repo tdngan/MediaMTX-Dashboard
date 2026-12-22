@@ -8,7 +8,10 @@ import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
+import vn.id.tdngan.mediamtxdashboard.data.remote.MediaMtxApiException
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.StreamProtocol
 import vn.id.tdngan.mediamtxdashboard.data.model.TelemetryAggregate
@@ -63,6 +66,9 @@ data class MainUiState(
     val sessions: List<SessionItem> = emptyList(),
     val globalConfig: GlobalConfigSnapshot? = null,
     val serverInfo: ServerInfo? = null,
+    val internalUsers: List<InternalUser> = emptyList(),
+    val isLoadingInternalUsers: Boolean = false,
+    val authUsersUnsupported: Boolean = false,
     val searchQuery: String = "",
     val pathFilter: PathFilter = PathFilter.ALL,
     val preview: PreviewState = PreviewState(),
@@ -101,7 +107,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (active != null && active.id != prevId) {
                     repository.resetTelemetry()
-                    _uiState.update { it.copy(serverInfo = null) }
+                    _uiState.update { it.copy(serverInfo = null, internalUsers = emptyList(), authUsersUnsupported = false) }
                     restartPolling(active)
                 } else if (active == null) {
                     stopPolling()
@@ -113,6 +119,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             sessions = emptyList(),
                             globalConfig = null,
                             serverInfo = null,
+                            internalUsers = emptyList(),
+                            authUsersUnsupported = false,
                             telemetry = TelemetryAggregate(),
                         )
                     }
@@ -416,6 +424,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pollOnce(profile, includeHeavy = true, manual = true)
             } catch (e: Exception) {
                 _messages.tryEmit("Lỗi ngắt kết nối: ${e.message}")
+            }
+        }
+    }
+
+    fun loadInternalUsers() {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingInternalUsers = true, authUsersUnsupported = false) }
+            try {
+                val users = repository.fetchInternalUsers(profile)
+                _uiState.update { it.copy(internalUsers = users, isLoadingInternalUsers = false) }
+            } catch (e: Exception) {
+                // 404 = server cũ không có endpoint internal-users → hiện hướng dẫn, không báo lỗi.
+                val unsupported = e is MediaMtxApiException && e.statusCode == 404
+                _uiState.update { it.copy(isLoadingInternalUsers = false, authUsersUnsupported = unsupported) }
+                if (!unsupported) _messages.tryEmit("Lỗi tải danh sách user: ${e.message}")
+            }
+        }
+    }
+
+    fun saveInternalUser(existing: InternalUser?, input: InternalUserInput) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingInternalUsers = true) }
+            try {
+                if (existing == null) {
+                    repository.addInternalUser(profile, input)
+                    _messages.tryEmit("Đã thêm user '${input.user}'")
+                } else {
+                    repository.replaceInternalUser(profile, existing.id, input)
+                    _messages.tryEmit("Đã cập nhật user '${input.user}'")
+                }
+                loadInternalUsers()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoadingInternalUsers = false) }
+                _messages.tryEmit("Lỗi lưu user: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteInternalUser(user: InternalUser) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            try {
+                repository.deleteInternalUser(profile, user.id)
+                _messages.tryEmit("Đã xóa user '${user.user}'")
+                loadInternalUsers()
+            } catch (e: Exception) {
+                _messages.tryEmit("Lỗi xóa user: ${e.message}")
             }
         }
     }

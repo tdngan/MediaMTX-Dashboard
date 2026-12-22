@@ -2,6 +2,9 @@ package vn.id.tdngan.mediamtxdashboard.data.remote
 
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserPermission
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
@@ -329,6 +332,70 @@ class MediaMtxApiClient {
             version = obj.optString("version", "?"),
             started = obj.optString("started").takeIf { it.isNotBlank() },
         )
+    }
+
+    private fun internalUserBodyJson(input: InternalUserInput): String {
+        val perms = JSONArray()
+        input.permissions.forEach { p ->
+            perms.put(JSONObject().put("action", p.action).put("path", p.path))
+        }
+        val ips = JSONArray()
+        input.ips.forEach { ips.put(it) }
+        return JSONObject()
+            .put("user", input.user)
+            .put("pass", input.pass)
+            .put("ips", ips)
+            .put("permissions", perms)
+            .toString()
+    }
+
+    suspend fun listInternalUsers(profile: ServerProfileEntity): List<InternalUser> {
+        val text = execute(profile, "/v3/config/internal-users/list?page=0&itemsPerPage=200")
+            ?: throw MediaMtxApiException("Không nhận được danh sách user")
+        val items = JSONObject(text).optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { i ->
+            val obj = items.optJSONObject(i) ?: return@mapNotNull null
+            val ipsArr = obj.optJSONArray("ips")
+            val permsArr = obj.optJSONArray("permissions")
+            InternalUser(
+                id = obj.optString("id"),
+                pos = obj.optInt("pos", i + 1),
+                user = obj.optString("user"),
+                pass = obj.optString("pass"),
+                ips = if (ipsArr == null) emptyList() else (0 until ipsArr.length()).mapNotNull { k ->
+                    ipsArr.optString(k).takeIf { it.isNotBlank() }
+                },
+                permissions = if (permsArr == null) emptyList() else (0 until permsArr.length()).mapNotNull { j ->
+                    permsArr.optJSONObject(j)?.let { p ->
+                        InternalUserPermission(action = p.optString("action"), path = p.optString("path"))
+                    }
+                },
+            )
+        }
+    }
+
+    suspend fun addInternalUser(profile: ServerProfileEntity, input: InternalUserInput): String {
+        val text = execute(
+            profile,
+            "/v3/config/internal-users/add",
+            method = "POST",
+            jsonBody = internalUserBodyJson(input),
+        )
+        return JSONObject(text).optString("id")
+    }
+
+    // MediaMTX dùng POST cho replace (không phải PUT) — đã verify thực tế.
+    suspend fun replaceInternalUser(profile: ServerProfileEntity, id: String, input: InternalUserInput) {
+        execute(
+            profile,
+            "/v3/config/internal-users/replace/$id",
+            method = "POST",
+            jsonBody = internalUserBodyJson(input),
+        )
+    }
+
+    suspend fun deleteInternalUser(profile: ServerProfileEntity, id: String) {
+        execute(profile, "/v3/config/internal-users/delete/$id", method = "DELETE")
     }
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) {

@@ -154,6 +154,27 @@ data class ServerInfo(
         get() = FormatUtils.formatUptime(FormatUtils.parseIsoOffsetToEpochMs(started))
 }
 
+data class InternalUserPermission(
+    val action: String,
+    val path: String = "",
+)
+
+data class InternalUser(
+    val id: String,
+    val pos: Int,
+    val user: String,
+    val pass: String,
+    val ips: List<String>,
+    val permissions: List<InternalUserPermission>,
+)
+
+data class InternalUserInput(
+    val user: String,
+    val pass: String,
+    val ips: List<String>,
+    val permissions: List<InternalUserPermission>,
+)
+
 enum class StreamProtocol(val label: String) {
     HLS("HLS"),
     RTSP("RTSP"),

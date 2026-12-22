@@ -13,10 +13,12 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,6 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import vn.id.tdngan.mediamtxdashboard.ui.components.ServerProfileSheet
+import vn.id.tdngan.mediamtxdashboard.ui.screens.AuthScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.ConfigScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.DashboardScreen
 import vn.id.tdngan.mediamtxdashboard.ui.screens.PathsScreen
@@ -60,6 +63,7 @@ enum class AppDestination(
     DASHBOARD("dashboard", "Tổng quan", Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
     PATHS("paths", "Paths", Icons.Rounded.Route, Icons.Outlined.Route),
     SESSIONS("sessions", "Phiên", Icons.Rounded.People, Icons.Outlined.PeopleOutline),
+    AUTH("auth", "Người dùng", Icons.Rounded.VerifiedUser, Icons.Outlined.VerifiedUser),
     CONFIG("config", "Cấu hình", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
@@ -192,6 +196,15 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                     state = uiState,
                                     onRefresh = viewModel::refreshNow,
                                     onKickSession = viewModel::kickSession,
+                                    onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
+                                )
+                            }
+                            composable(AppDestination.AUTH.route) {
+                                AuthScreen(
+                                    state = uiState,
+                                    onLoad = viewModel::loadInternalUsers,
+                                    onSaveUser = viewModel::saveInternalUser,
+                                    onDeleteUser = viewModel::deleteInternalUser,
                                     onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
                                 )
                             }

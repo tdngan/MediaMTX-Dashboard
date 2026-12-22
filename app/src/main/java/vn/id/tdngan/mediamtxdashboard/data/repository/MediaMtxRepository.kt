@@ -9,6 +9,8 @@ import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
+import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.TelemetryAggregate
@@ -97,6 +99,18 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun fetchServerInfo(profile: ServerProfileEntity): ServerInfo =
         api.getServerInfo(profile)
+
+    suspend fun fetchInternalUsers(profile: ServerProfileEntity): List<InternalUser> =
+        api.listInternalUsers(profile)
+
+    suspend fun addInternalUser(profile: ServerProfileEntity, input: InternalUserInput): String =
+        api.addInternalUser(profile, input)
+
+    suspend fun replaceInternalUser(profile: ServerProfileEntity, id: String, input: InternalUserInput) =
+        api.replaceInternalUser(profile, id, input)
+
+    suspend fun deleteInternalUser(profile: ServerProfileEntity, id: String) =
+        api.deleteInternalUser(profile, id)
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) =
         api.patchGlobalConfig(profile, patchJson)
