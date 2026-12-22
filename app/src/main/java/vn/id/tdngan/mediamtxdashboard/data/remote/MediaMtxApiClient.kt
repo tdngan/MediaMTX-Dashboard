@@ -314,6 +314,12 @@ class MediaMtxApiClient {
                         bytesReceived = obj.optLong("bytesReceived", obj.optLong("inboundBytes", 0L)),
                         bytesSent = obj.optLong("bytesSent", obj.optLong("outboundBytes", 0L)),
                         webrtcDiagnostics = if (protocol == SessionProtocol.WEBRTC) parseWebRtcDiagnostics(obj) else null,
+                        // #9: MoQ (transport/version) + HLS (isCDN) + userAgent —
+                        // optString trả "" khi thiếu -> null để UI không hiển thị.
+                        transport = obj.optString("transport").ifBlank { null },
+                        version = obj.optString("version").ifBlank { null },
+                        isCdn = if (obj.has("isCDN")) obj.optBoolean("isCDN", false) else null,
+                        userAgent = obj.optString("userAgent").ifBlank { null },
                     )
                 )
             }

@@ -345,6 +345,36 @@ fun SessionsScreen(
                                 }
                             }
 
+                            // #9: MoQ (transport, version) + HLS (isCDN) + client userAgent —
+                            // chỉ hiện khi server trả trường tương ứng (đã test thực tế v1.22.1:
+                            // MoQ session có transport="quic"/version="moqt-22", HLS có userAgent).
+                            if (session.protocol == SessionProtocol.MOQ &&
+                                (session.transport != null || session.version != null)
+                            ) {
+                                Text(
+                                    text = "Transport: ${session.transport ?: "—"}" +
+                                        (session.version?.let { " • $it" } ?: ""),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                            if (session.isCdn == true) {
+                                Text(
+                                    text = "⚡ Yêu cầu từ CDN (khớp hlsCDNSecret)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = mtx.accentAlt,
+                                )
+                            }
+                            session.userAgent?.let { ua ->
+                                Text(
+                                    text = "Client: $ua",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

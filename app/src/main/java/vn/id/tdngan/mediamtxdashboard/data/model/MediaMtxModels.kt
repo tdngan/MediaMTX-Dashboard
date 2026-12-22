@@ -154,6 +154,13 @@ data class SessionItem(
     val bytesSent: Long,
     // Chỉ có khi protocol == WEBRTC (#6) — server cũ không có các trường này thì null.
     val webrtcDiagnostics: WebRTCDiagnostics? = null,
+    // #9: trường bổ sung MoQ + HLS + userAgent chung — null khi server không trả.
+    // Đã test thực tế v1.22.1: MoQ session có transport="quic", version="moqt-22";
+    // HLS session có isCDN + userAgent (vd "Lavf/62.3.100").
+    val transport: String? = null,   // MoQ: quic / websocket…
+    val version: String? = null,     // MoQ: moqt-16…moqt-22
+    val isCdn: Boolean? = null,      // HLS: true khi request khớp hlsCDNSecret
+    val userAgent: String? = null,
 ) {
     val canKick: Boolean get() = protocol.kickEndpoint.isNotBlank()
 }
