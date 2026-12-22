@@ -192,6 +192,9 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                             restoreState = true
                                         }
                                     },
+                                    onOpenDetail = viewModel::openPathDetail,
+                                    onCloseDetail = viewModel::closePathDetail,
+                                    onRefreshDetail = { uiState.pathDetailName?.let { viewModel.openPathDetail(it) } },
                                     onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
                                 )
                             }

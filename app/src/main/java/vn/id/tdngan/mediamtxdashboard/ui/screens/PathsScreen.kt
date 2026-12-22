@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.AlertDialog
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
+import vn.id.tdngan.mediamtxdashboard.ui.components.PathDetailDialog
 import vn.id.tdngan.mediamtxdashboard.ui.components.ProtocolTag
 import vn.id.tdngan.mediamtxdashboard.ui.state.MainUiState
 import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxTheme
@@ -60,6 +62,9 @@ fun PathsScreen(
     onUpdatePath: (PathConfigItem) -> Unit,
     onDeletePath: (String) -> Unit,
     onPreviewPath: (String) -> Unit,
+    onOpenDetail: (String) -> Unit,
+    onCloseDetail: () -> Unit,
+    onRefreshDetail: () -> Unit,
     onOpenServerSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -209,6 +214,12 @@ fun PathsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 IconButton(
+                                    onClick = { onOpenDetail(cfg.name) },
+                                    modifier = Modifier.testTag("path_cfg_detail_${cfg.name}"),
+                                ) {
+                                    Icon(Icons.Rounded.Info, contentDescription = "Chi tiết path")
+                                }
+                                IconButton(
                                     onClick = { onPreviewPath(cfg.name) },
                                     modifier = Modifier.testTag("path_cfg_preview_${cfg.name}"),
                                 ) {
@@ -267,6 +278,19 @@ fun PathsScreen(
             onSave = { item ->
                 showEditorDialog = false
                 if (editingItem == null) onAddPath(item) else onUpdatePath(item)
+            },
+        )
+    }
+
+    state.pathDetailName?.let { detailName ->
+        PathDetailDialog(
+            state = state,
+            pathName = detailName,
+            onRefresh = onRefreshDetail,
+            onClose = onCloseDetail,
+            onPreview = {
+                onCloseDetail()
+                onPreviewPath(detailName)
             },
         )
     }

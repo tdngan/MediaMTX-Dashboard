@@ -186,6 +186,28 @@ data class Recording(
     val segments: List<RecordingSegment>,
 )
 
+data class PathTrackInfo(
+    val codec: String,
+    val codecProps: Map<String, String>,
+)
+
+data class PathDetail(
+    val name: String,
+    val confName: String,
+    val online: Boolean,
+    val onlineTime: String?,
+    val available: Boolean,
+    val availableTime: String?,
+    val recording: Boolean,
+    val source: PathSource?,
+    val tracks: List<PathTrackInfo>,
+    val readerCount: Long,
+    val inboundBytes: Long,
+    val outboundBytes: Long,
+    val inboundFramesInError: Long,
+    val forwardDestCount: Long,
+)
+
 enum class StreamProtocol(val label: String) {
     HLS("HLS"),
     RTSP("RTSP"),

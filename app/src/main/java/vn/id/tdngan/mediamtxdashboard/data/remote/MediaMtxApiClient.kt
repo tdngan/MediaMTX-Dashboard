@@ -6,7 +6,9 @@ import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserPermission
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
+import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
 import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
+import vn.id.tdngan.mediamtxdashboard.data.model.PathTrackInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathSource
 import vn.id.tdngan.mediamtxdashboard.data.model.Recording
@@ -334,6 +336,70 @@ class MediaMtxApiClient {
             version = obj.optString("version", "?"),
             started = obj.optString("started").takeIf { it.isNotBlank() },
         )
+    }
+
+    suspend fun getPathDetail(profile: ServerProfileEntity, name: String): PathDetail {
+        val enc = URLEncoder.encode(name, "UTF-8")
+        val text = execute(profile, "/v3/paths/get/$enc")
+            ?: throw MediaMtxApiException("Không nhận được thông tin path")
+        val obj = JSONObject(text)
+        val srcObj = obj.optJSONObject("source")
+        val source = if (srcObj != null) {
+            PathSource(type = srcObj.optString("type", ""), id = srcObj.optString("id", ""))
+        } else {
+            null
+        }
+        // tracks2 (schema mới, kèm codecProps) ưu tiên; server cũ → fallback tracks (mảng string).
+        val tracks2 = obj.optJSONArray("tracks2")
+        val tracks = if (tracks2 != null) {
+            (0 until tracks2.length()).mapNotNull { i ->
+                tracks2.optJSONObject(i)?.let { t ->
+                    val propsObj = t.optJSONObject("codecProps")
+                    val props = LinkedHashMap<String, String>()
+                    if (propsObj != null) {
+                        val it = propsObj.keys()
+                        while (it.hasNext()) {
+                            val k = it.next()
+                            props[k] = propsObj.optString(k)
+                        }
+                    }
+                    PathTrackInfo(codec = t.optString("codec", "?"), codecProps = props)
+                }
+            }
+        } else {
+            val old = obj.optJSONArray("tracks") ?: JSONArray()
+            (0 until old.length()).mapNotNull { i ->
+                old.optString(i).takeIf { it.isNotBlank() }?.let { PathTrackInfo(it, emptyMap()) }
+            }
+        }
+        return PathDetail(
+            name = obj.optString("name", name),
+            confName = obj.optString("confName", ""),
+            online = obj.optBoolean("online", false),
+            onlineTime = obj.optString("onlineTime").takeIf { !obj.isNull("onlineTime") && it.isNotBlank() },
+            available = obj.optBoolean("available", false),
+            availableTime = obj.optString("availableTime").takeIf { !obj.isNull("availableTime") && it.isNotBlank() },
+            recording = obj.optBoolean("recording", false),
+            source = source,
+            tracks = tracks,
+            readerCount = obj.optLong("readerCount", 0L),
+            inboundBytes = obj.optLong("inboundBytes", obj.optLong("bytesReceived", 0L)),
+            outboundBytes = obj.optLong("outboundBytes", obj.optLong("bytesSent", 0L)),
+            inboundFramesInError = obj.optLong("inboundFramesInError", 0L),
+            forwardDestCount = obj.optLong("forwardDestCount", 0L),
+        )
+    }
+
+    suspend fun listPathReaders(profile: ServerProfileEntity, path: String): List<PathReader> {
+        val enc = URLEncoder.encode(path, "UTF-8")
+        val text = execute(profile, "/v3/paths/readers/list?path=$enc&page=0&itemsPerPage=200")
+            ?: return emptyList()
+        val items = JSONObject(text).optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { i ->
+            items.optJSONObject(i)?.let { r ->
+                PathReader(type = r.optString("type", ""), id = r.optString("id", ""))
+            }
+        }
     }
 
     private fun internalUserBodyJson(input: InternalUserInput): String {

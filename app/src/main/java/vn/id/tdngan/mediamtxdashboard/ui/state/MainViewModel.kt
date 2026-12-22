@@ -8,6 +8,8 @@ import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
 import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
+import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
+import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
@@ -74,6 +76,11 @@ data class MainUiState(
     val recordings: List<Recording> = emptyList(),
     val isLoadingRecordings: Boolean = false,
     val recordingsUnsupported: Boolean = false,
+    val pathDetailName: String? = null,
+    val pathDetail: PathDetail? = null,
+    val pathDetailReaders: List<PathReader> = emptyList(),
+    val pathDetailNotFound: Boolean = false,
+    val isLoadingPathDetail: Boolean = false,
     val searchQuery: String = "",
     val pathFilter: PathFilter = PathFilter.ALL,
     val preview: PreviewState = PreviewState(),
@@ -119,6 +126,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             authUsersUnsupported = false,
                             recordings = emptyList(),
                             recordingsUnsupported = false,
+                            pathDetailName = null,
+                            pathDetail = null,
+                            pathDetailReaders = emptyList(),
+                            pathDetailNotFound = false,
                         )
                     }
                     restartPolling(active)
@@ -136,6 +147,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             authUsersUnsupported = false,
                             recordings = emptyList(),
                             recordingsUnsupported = false,
+                            pathDetailName = null,
+                            pathDetail = null,
+                            pathDetailReaders = emptyList(),
+                            pathDetailNotFound = false,
                             telemetry = TelemetryAggregate(),
                         )
                     }
@@ -520,6 +535,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 _messages.tryEmit("Lỗi xóa segment: ${e.message}")
             }
+        }
+    }
+
+    fun openPathDetail(name: String) {
+        if (name.isBlank()) return
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    pathDetailName = name,
+                    isLoadingPathDetail = true,
+                    pathDetail = null,
+                    pathDetailReaders = emptyList(),
+                    pathDetailNotFound = false,
+                )
+            }
+            var detail: PathDetail? = null
+            var notFound = false
+            try {
+                detail = repository.fetchPathDetail(profile, name)
+            } catch (e: Exception) {
+                if (e is MediaMtxApiException && e.statusCode == 404) {
+                    notFound = true // path chưa chạy (chưa có publisher) — không phải lỗi.
+                } else {
+                    _messages.tryEmit("Lỗi tải chi tiết path: ${e.message}")
+                }
+            }
+            val readers = if (detail != null) {
+                try {
+                    repository.listPathReaders(profile, name)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
+            _uiState.update {
+                it.copy(
+                    pathDetail = detail,
+                    pathDetailNotFound = notFound,
+                    pathDetailReaders = readers,
+                    isLoadingPathDetail = false,
+                )
+            }
+        }
+    }
+
+    fun closePathDetail() {
+        _uiState.update {
+            it.copy(
+                pathDetailName = null,
+                pathDetail = null,
+                pathDetailReaders = emptyList(),
+                pathDetailNotFound = false,
+                isLoadingPathDetail = false,
+            )
         }
     }
 

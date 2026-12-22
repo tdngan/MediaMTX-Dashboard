@@ -11,6 +11,8 @@ import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
+import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
+import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.Recording
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
@@ -118,6 +120,12 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun deleteRecordingSegment(profile: ServerProfileEntity, path: String, start: String) =
         api.deleteRecordingSegment(profile, path, start)
+
+    suspend fun fetchPathDetail(profile: ServerProfileEntity, name: String): PathDetail =
+        api.getPathDetail(profile, name)
+
+    suspend fun listPathReaders(profile: ServerProfileEntity, path: String): List<PathReader> =
+        api.listPathReaders(profile, path)
 
     suspend fun patchGlobalConfig(profile: ServerProfileEntity, patchJson: JSONObject) =
         api.patchGlobalConfig(profile, patchJson)
