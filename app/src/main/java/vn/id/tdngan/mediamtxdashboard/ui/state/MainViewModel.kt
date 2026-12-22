@@ -344,7 +344,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _uiState.update { state ->
                 val currentPreviewPath = state.preview.pathName
-                val autoPickedPath = if (currentPreviewPath == null) {
+                // Giu path preview chi khi no ton tai o server hien tai; neu khong (vd vo doi
+                // server) thi tu chon lai path ready dau tien.
+                val autoPickedPath = if (currentPreviewPath == null || paths.none { it.name == currentPreviewPath }) {
                     paths.firstOrNull { it.ready }?.name ?: paths.firstOrNull()?.name
                 } else {
                     currentPreviewPath
