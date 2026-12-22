@@ -195,7 +195,7 @@ fun AuthScreen(
                                 Text("Server không hỗ trợ quản lý user qua API", style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     "Cần MediaMTX có endpoint /v3/config/internal-users (bản mới). " +
-                                        "Xem version server ở tab Tổng quan.",
+                                        "Xem version server ở tab Trang chủ.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

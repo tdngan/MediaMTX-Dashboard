@@ -63,10 +63,10 @@ enum class AppDestination(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
-    DASHBOARD("dashboard", "Tổng quan", Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+    DASHBOARD("dashboard", "Trang chủ", Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
     PATHS("paths", "Paths", Icons.Rounded.Route, Icons.Outlined.Route),
     SESSIONS("sessions", "Phiên", Icons.Rounded.People, Icons.Outlined.PeopleOutline),
-    AUTH("auth", "Người dùng", Icons.Rounded.VerifiedUser, Icons.Outlined.VerifiedUser),
+    AUTH("auth", "Tài khoản", Icons.Rounded.VerifiedUser, Icons.Outlined.VerifiedUser),
     RECORDINGS("recordings", "Bản ghi", Icons.Rounded.Videocam, Icons.Outlined.Videocam),
     CONFIG("config", "Cấu hình", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
@@ -116,7 +116,16 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                             contentDescription = dest.label,
                                         )
                                     },
-                                    label = { Text(dest.label, maxLines = 1) },
+                                    label = {
+                                        // labelSmall (10sp) + nhãn ngắn: 6 mục menu chia đều
+                                        // chiều ngang, chữ 11sp cũ khiến "Tổng quan"/"Người dùng"
+                                        // (nay là "Trang chủ"/"Tài khoản") dễ bị cắt không đều.
+                                        Text(
+                                            dest.label,
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    },
                                     modifier = Modifier.testTag("nav_${dest.route}"),
                                 )
                             }
@@ -151,7 +160,13 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                             contentDescription = dest.label,
                                         )
                                     },
-                                    label = { Text(dest.label, maxLines = 1) },
+                                    label = {
+                                        Text(
+                                            dest.label,
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    },
                                     modifier = Modifier.testTag("rail_${dest.route}"),
                                 )
                             }

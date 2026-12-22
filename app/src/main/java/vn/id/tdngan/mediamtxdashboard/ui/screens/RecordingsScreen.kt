@@ -125,7 +125,7 @@ fun RecordingsScreen(
                             Text("Server không hỗ trợ API bản ghi", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "Cần MediaMTX có endpoint /v3/recordings (bản mới). " +
-                                    "Xem version server ở tab Tổng quan.",
+                                    "Xem version server ở tab Trang chủ.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
