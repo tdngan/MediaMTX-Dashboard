@@ -9,11 +9,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "vn.id.tdngan.mediamtxdashboard"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.mtxcontrol.kvrpzx"
+    applicationId = "vn.id.tdngan.mediamtxdashboard"
     minSdk = 24
     targetSdk = 37
     versionCode = 1
