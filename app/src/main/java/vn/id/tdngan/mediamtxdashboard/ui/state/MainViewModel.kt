@@ -7,6 +7,7 @@ import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
 import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
+import vn.id.tdngan.mediamtxdashboard.data.model.ForwardDestItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
@@ -82,6 +83,7 @@ data class MainUiState(
     val pathDetailName: String? = null,
     val pathDetail: PathDetail? = null,
     val pathDetailReaders: List<PathReader> = emptyList(),
+    val pathDetailForwardDests: List<ForwardDestItem> = emptyList(),
     val pathDetailNotFound: Boolean = false,
     val isLoadingPathDetail: Boolean = false,
     val searchQuery: String = "",
@@ -134,6 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             pathDetailName = null,
                             pathDetail = null,
                             pathDetailReaders = emptyList(),
+                            pathDetailForwardDests = emptyList(),
                             pathDetailNotFound = false,
                         )
                     }
@@ -157,6 +160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             pathDetailName = null,
                             pathDetail = null,
                             pathDetailReaders = emptyList(),
+                            pathDetailForwardDests = emptyList(),
                             pathDetailNotFound = false,
                             telemetry = TelemetryAggregate(),
                         )
@@ -593,6 +597,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isLoadingPathDetail = true,
                     pathDetail = null,
                     pathDetailReaders = emptyList(),
+                    pathDetailForwardDests = emptyList(),
                     pathDetailNotFound = false,
                 )
             }
@@ -616,11 +621,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 emptyList()
             }
+            val forwardDests = if (detail != null) {
+                try {
+                    repository.fetchForwardDests(profile, name)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
             _uiState.update {
                 it.copy(
                     pathDetail = detail,
                     pathDetailNotFound = notFound,
                     pathDetailReaders = readers,
+                    pathDetailForwardDests = forwardDests,
                     isLoadingPathDetail = false,
                 )
             }
@@ -633,6 +648,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pathDetailName = null,
                 pathDetail = null,
                 pathDetailReaders = emptyList(),
+                pathDetailForwardDests = emptyList(),
                 pathDetailNotFound = false,
                 isLoadingPathDetail = false,
             )

@@ -2,6 +2,7 @@ package vn.id.tdngan.mediamtxdashboard.data.remote
 
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
+import vn.id.tdngan.mediamtxdashboard.data.model.ForwardDestItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
@@ -517,6 +518,28 @@ class MediaMtxApiClient {
             inboundFramesInError = obj.optLong("inboundFramesInError", 0L),
             forwardDestCount = obj.optLong("forwardDestCount", 0L),
         )
+    }
+
+    // #8: trạng thái chuyển tiếp (forward) của một path.
+    // Server cũ không có endpoint -> danh sách rỗng (dialog chỉ hiện số đếm từ path detail).
+    suspend fun fetchForwardDests(profile: ServerProfileEntity, path: String): List<ForwardDestItem> {
+        val text = runCatching {
+            execute(profile, "/v3/paths/forward-dests/list?path=${encodePathName(path)}", allow404 = true)
+        }.getOrNull() ?: return emptyList()
+        val obj = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
+        val items = obj.optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { i ->
+            val o = items.optJSONObject(i) ?: return@mapNotNull null
+            ForwardDestItem(
+                id = o.optString("id"),
+                state = o.optString("state"),
+                type = o.optString("type"),
+                dest = o.optJSONObject("conf")?.optString("dest") ?: "",
+                lastError = o.optString("lastError"),
+                outboundBytes = o.optLong("outboundBytes", 0L),
+                remoteAddr = o.optJSONObject("typeSpecific")?.optString("remoteAddr") ?: "",
+            )
+        }
     }
 
     suspend fun listPathReaders(profile: ServerProfileEntity, path: String): List<PathReader> {

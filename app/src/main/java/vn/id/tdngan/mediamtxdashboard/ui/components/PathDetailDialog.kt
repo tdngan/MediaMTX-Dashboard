@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
+import vn.id.tdngan.mediamtxdashboard.data.model.ForwardDestItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathTrackInfo
 import vn.id.tdngan.mediamtxdashboard.ui.state.MainUiState
 import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxTheme
@@ -44,6 +45,7 @@ fun PathDetailDialog(
 ) {
     val detail = state.pathDetail
     val readers = state.pathDetailReaders
+    val forwardDests = state.pathDetailForwardDests
     val runtime = state.runtimePaths.find { it.name == pathName }
     val mtx = MtxTheme.colors
 
@@ -197,9 +199,13 @@ fun PathDetailDialog(
                                 color = mtx.warning,
                             )
                         }
-                        if (detail.forwardDestCount > 0) {
+                        // Chuyển tiếp (forward) — #8: /v3/paths/forward-dests/list?path=X
+                        if (forwardDests.isNotEmpty()) {
+                            SectionLabel("Chuyển tiếp (${forwardDests.size} đích)")
+                            forwardDests.forEach { fd -> ForwardDestRow(fd) }
+                        } else if (detail.forwardDestCount > 0) {
                             Text(
-                                text = "Đang forward tới ${detail.forwardDestCount} đích",
+                                text = "Đang forward tới ${detail.forwardDestCount} đích (server cũ — chưa xem được chi tiết)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -272,6 +278,51 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
     )
+}
+
+// #8: một đích chuyển tiếp — badge trạng thái + URL đích + loại/remoteAddr/TX + lastError.
+@Composable
+private fun ForwardDestRow(fd: ForwardDestItem) {
+    val mtx = MtxTheme.colors
+    val (label, accent, container) = when (fd.state) {
+        "forwarding" -> Triple("ĐANG GỬI", mtx.live, mtx.liveContainer)
+        "error" -> Triple("LỖI", mtx.danger, mtx.dangerContainer)
+        else -> Triple("CHỜ", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProtocolTag(label, accent, container)
+            Text(
+                text = fd.dest.ifBlank { "(không có URL đích)" },
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        val meta = buildString {
+            append(fd.type.uppercase())
+            if (fd.remoteAddr.isNotBlank()) append(" · ${fd.remoteAddr}")
+            if (fd.outboundBytes > 0) append(" · TX ${FormatUtils.formatBytes(fd.outboundBytes)}")
+        }
+        Text(
+            text = meta,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (fd.state == "error" && fd.lastError.isNotBlank()) {
+            Text(
+                text = "⚠ ${fd.lastError}",
+                style = MaterialTheme.typography.labelSmall,
+                color = mtx.danger,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable

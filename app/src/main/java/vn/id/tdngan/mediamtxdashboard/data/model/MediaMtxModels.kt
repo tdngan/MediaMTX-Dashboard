@@ -295,6 +295,19 @@ data class PathDetail(
     val forwardDestCount: Long,
 )
 
+// #8: một đích chuyển tiếp (forward) của path — /v3/paths/forward-dests/list?path=X.
+// Đã test thực tế v1.22.1: dest tồn tại ngay từ lúc cấu hình (state idle), forwarding
+// khi có stream, error + lastError khi đích không tới được; typeSpecific có thể null.
+data class ForwardDestItem(
+    val id: String,
+    val state: String,      // idle | forwarding | error
+    val type: String,       // rtmp | rtsp | srt | moq | webRTC
+    val dest: String,       // conf.dest — URL đích
+    val lastError: String,
+    val outboundBytes: Long,
+    val remoteAddr: String, // typeSpecific.remoteAddr — rỗng khi chưa kết nối
+)
+
 enum class StreamProtocol(val label: String) {
     HLS("HLS"),
     RTSP("RTSP"),

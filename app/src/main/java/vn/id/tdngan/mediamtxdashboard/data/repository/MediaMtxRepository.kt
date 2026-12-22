@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import vn.id.tdngan.mediamtxdashboard.data.local.AppDatabase
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
+import vn.id.tdngan.mediamtxdashboard.data.model.ForwardDestItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
@@ -97,6 +98,9 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun patchPathDefaults(profile: ServerProfileEntity, item: PathConfigItem) =
         api.patchPathDefaults(profile, item)
+
+    suspend fun fetchForwardDests(profile: ServerProfileEntity, path: String): List<ForwardDestItem> =
+        api.fetchForwardDests(profile, path)
 
     suspend fun fetchAllSessions(profile: ServerProfileEntity): List<SessionItem> =
         api.listAllSessions(profile)
