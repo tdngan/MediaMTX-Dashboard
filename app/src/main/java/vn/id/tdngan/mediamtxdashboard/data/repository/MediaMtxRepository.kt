@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import vn.id.tdngan.mediamtxdashboard.data.local.AppDatabase
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
+import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
@@ -96,6 +97,12 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun kickSession(profile: ServerProfileEntity, session: SessionItem) =
         api.kickSession(profile, session)
+
+    suspend fun fetchAllConns(profile: ServerProfileEntity): List<ConnItem> =
+        api.listAllConns(profile)
+
+    suspend fun kickConn(profile: ServerProfileEntity, conn: ConnItem) =
+        api.kickConn(profile, conn)
 
     suspend fun fetchGlobalConfig(profile: ServerProfileEntity): GlobalConfigSnapshot =
         api.getGlobalConfig(profile)

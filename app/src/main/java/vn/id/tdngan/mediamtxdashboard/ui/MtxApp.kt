@@ -218,6 +218,7 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                     state = uiState,
                                     onRefresh = viewModel::refreshNow,
                                     onKickSession = viewModel::kickSession,
+                                    onKickConn = viewModel::kickConn,
                                     onOpenServerSheet = { viewModel.openServerSheet(uiState.activeProfile) },
                                 )
                             }

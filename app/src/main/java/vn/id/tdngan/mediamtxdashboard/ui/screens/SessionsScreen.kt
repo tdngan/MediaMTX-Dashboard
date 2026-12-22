@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,27 +42,39 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
 import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionProtocol
 import vn.id.tdngan.mediamtxdashboard.ui.components.ProtocolTag
 import vn.id.tdngan.mediamtxdashboard.ui.state.MainUiState
 import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxTheme
+import java.util.Locale
 
 @Composable
 fun SessionsScreen(
     state: MainUiState,
     onRefresh: () -> Unit,
     onKickSession: (SessionItem) -> Unit,
+    onKickConn: (ConnItem) -> Unit,
     onOpenServerSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedProto by remember { mutableStateOf<SessionProtocol?>(null) }
     var sessionToKick by remember { mutableStateOf<SessionItem?>(null) }
+    // Chế độ 'Kết nối' (#10/#5): xem conns RTSP/RTMP/SRT — kể cả conn chưa SETUP —
+    // kèm thông số chất lượng link SRT (RTT, mất gói, băng thông).
+    var connMode by remember { mutableStateOf(false) }
+    var selectedConnProto by remember { mutableStateOf<SessionProtocol?>(null) }
+    var connToKick by remember { mutableStateOf<ConnItem?>(null) }
 
     val filtered = remember(state.sessions, selectedProto) {
         if (selectedProto == null) state.sessions
         else state.sessions.filter { it.protocol == selectedProto }
+    }
+    val filteredConns = remember(state.conns, selectedConnProto) {
+        if (selectedConnProto == null) state.conns
+        else state.conns.filter { it.protocol == selectedConnProto }
     }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -95,22 +108,65 @@ fun SessionsScreen(
             }
 
             if (state.activeProfile != null) {
+                item(key = "mode_tabs") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !connMode,
+                            onClick = { connMode = false },
+                            label = { Text("Phiên (${state.sessions.size})", style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.PeopleOutline, null, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("tab_sessions"),
+                        )
+                        FilterChip(
+                            selected = connMode,
+                            onClick = { connMode = true },
+                            label = { Text("Kết nối (${state.conns.size})", style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Link, null, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("tab_conns"),
+                        )
+                    }
+                }
+            }
+
+            if (state.activeProfile != null) {
                 item(key = "filters") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = selectedProto == null,
-                                onClick = { selectedProto = null },
-                                label = { Text("Tất cả (${state.sessions.size})", style = MaterialTheme.typography.labelSmall) },
-                            )
-                        }
-                        items(SessionProtocol.entries) { proto ->
-                            val count = state.sessions.count { it.protocol == proto }
-                            FilterChip(
-                                selected = selectedProto == proto,
-                                onClick = { selectedProto = if (selectedProto == proto) null else proto },
-                                label = { Text("${proto.label} ($count)", style = MaterialTheme.typography.labelSmall) },
-                            )
+                        if (connMode) {
+                            item {
+                                FilterChip(
+                                    selected = selectedConnProto == null,
+                                    onClick = { selectedConnProto = null },
+                                    label = { Text("Tất cả (${state.conns.size})", style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
+                            items(SessionProtocol.entries.filter { it.hasConns }) { proto ->
+                                val count = state.conns.count { it.protocol == proto }
+                                FilterChip(
+                                    selected = selectedConnProto == proto,
+                                    onClick = { selectedConnProto = if (selectedConnProto == proto) null else proto },
+                                    label = { Text("${proto.label} ($count)", style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
+                        } else {
+                            item {
+                                FilterChip(
+                                    selected = selectedProto == null,
+                                    onClick = { selectedProto = null },
+                                    label = { Text("Tất cả (${state.sessions.size})", style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
+                            items(SessionProtocol.entries) { proto ->
+                                val count = state.sessions.count { it.protocol == proto }
+                                FilterChip(
+                                    selected = selectedProto == proto,
+                                    onClick = { selectedProto = if (selectedProto == proto) null else proto },
+                                    label = { Text("${proto.label} ($count)", style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
                         }
                     }
                 }
@@ -135,6 +191,35 @@ fun SessionsScreen(
                                 Text("Kết nối ngay")
                             }
                         }
+                    }
+                }
+            } else if (connMode) {
+                if (filteredConns.isEmpty()) {
+                    item(key = "empty_conns") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.large,
+                            border = BorderStroke(1.dp, MtxTheme.colors.cardBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.Link, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                                Text("Không có kết nối nào", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Kết nối RTSP/RTMP/SRT đang hoạt động — kể cả kết nối chưa phát sinh phiên — sẽ hiện tại đây. Link SRT kèm thông số chất lượng (RTT, mất gói, băng thông).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredConns, key = { "conn-${it.protocol.name}-${it.id}" }) { conn ->
+                        ConnCard(conn = conn, onKick = { connToKick = conn })
                     }
                 }
             } else if (filtered.isEmpty()) {
@@ -271,5 +356,187 @@ fun SessionsScreen(
                 TextButton(onClick = { sessionToKick = null }) { Text("Hủy") }
             },
         )
+    }
+
+    connToKick?.let { target ->
+        AlertDialog(
+            onDismissRequest = { connToKick = null },
+            title = { Text("Ngắt kết nối?") },
+            text = {
+                Text(
+                    "Ngắt kết nối ${target.protocol.label} từ ${target.remoteAddr}" +
+                        (if (target.path != "—") " trên path '${target.path}'" else "") + "?",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        connToKick = null
+                        onKickConn(target)
+                    },
+                ) {
+                    Text("Ngắt ngay", color = MtxTheme.colors.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { connToKick = null }) { Text("Hủy") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ConnCard(conn: ConnItem, onKick: () -> Unit) {
+    val mtx = MtxTheme.colors
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, mtx.cardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    ProtocolTag(
+                        label = conn.protocol.label,
+                        accent = when (conn.protocol) {
+                            SessionProtocol.RTSP, SessionProtocol.RTSPS -> MaterialTheme.colorScheme.primary
+                            SessionProtocol.RTMP, SessionProtocol.RTMPS -> mtx.warning
+                            SessionProtocol.WEBRTC -> mtx.live
+                            SessionProtocol.SRT -> mtx.accentAlt
+                            SessionProtocol.HLS -> MaterialTheme.colorScheme.onSurfaceVariant
+                            SessionProtocol.MOQ -> MaterialTheme.colorScheme.tertiary
+                        },
+                        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    )
+                    Text(
+                        text = conn.path,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = conn.state,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = when (conn.state) {
+                        "publish" -> mtx.live
+                        "read" -> mtx.accentAlt
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+
+            Text(
+                text = buildString {
+                    append("Địa chỉ: ${conn.remoteAddr}")
+                    conn.user?.let { append(" • user: $it") }
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // RTSP conn: hiện trạng thái phiên — conn chưa SETUP là giá trị riêng của
+            // chế độ 'Kết nối' (danh sách sessions không thấy các conn này).
+            if (conn.protocol == SessionProtocol.RTSP || conn.protocol == SessionProtocol.RTSPS) {
+                Text(
+                    text = if (conn.sessionId != null) {
+                        "Phiên RTSP: ${conn.sessionId.take(8)}…" +
+                            (conn.tunnel?.takeIf { it.isNotBlank() && it != "none" }?.let { " • tunnel: $it" } ?: "")
+                    } else {
+                        "Chưa có phiên (kết nối mới mở, chưa SETUP/PLAY)"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // SRT: thông số chất lượng link (#5 SRT monitor)
+            conn.srtStats?.let { s ->
+                val rttText = s.rttMs?.let {
+                    if (it < 0.01) "<0.01" else String.format(Locale.US, "%.1f", it)
+                } ?: "—"
+                val rttColor = when {
+                    s.rttMs == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    s.rttMs < 50 -> mtx.live
+                    s.rttMs < 150 -> mtx.warning
+                    else -> mtx.danger
+                }
+                val lossMax = maxOf(s.receiveLossRate ?: 0.0, s.sendLossRate ?: 0.0)
+                val lossColor = when {
+                    lossMax <= 0.0 -> mtx.live
+                    lossMax < 1.0 -> mtx.warning
+                    else -> mtx.danger
+                }
+                fun pct(v: Double?) = v?.let { String.format(Locale.US, "%.2f", it) } ?: "—"
+                fun mbps(v: Double?) = v?.let { String.format(Locale.US, "%.2f", it) } ?: "—"
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "RTT: $rttText ms",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = rttColor,
+                    )
+                    Text(
+                        text = "Mất gói: Rx ${pct(s.receiveLossRate)}% • Tx ${pct(s.sendLossRate)}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = lossColor,
+                    )
+                    Text(
+                        text = "Băng thông: Tx ${mbps(s.sendMbps)} Mbps • Rx ${mbps(s.receiveMbps)} Mbps" +
+                            (s.linkCapacityMbps?.takeIf { it > 0 }?.let { " • dung lượng ước tính ${mbps(it)} Mbps" } ?: ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Gói: gửi ${s.packetsSent ?: 0} • nhận ${s.packetsReceived ?: 0} • truyền lại ${s.retransmits ?: 0}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "RX ${FormatUtils.formatBytes(conn.inboundBytes)} • TX ${FormatUtils.formatBytes(conn.outboundBytes)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (conn.canKick) {
+                    OutlinedButton(
+                        onClick = onKick,
+                        border = BorderStroke(1.dp, mtx.danger.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("kick_conn_${conn.id}"),
+                    ) {
+                        Icon(
+                            Icons.Rounded.LinkOff,
+                            contentDescription = null,
+                            tint = mtx.danger,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Ngắt", color = mtx.danger)
+                    }
+                }
+            }
+        }
     }
 }

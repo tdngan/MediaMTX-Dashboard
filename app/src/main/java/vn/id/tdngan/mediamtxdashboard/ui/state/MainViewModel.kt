@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
 import vn.id.tdngan.mediamtxdashboard.data.model.ConnectionState
+import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
 import vn.id.tdngan.mediamtxdashboard.data.model.FormatUtils
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
@@ -68,6 +69,7 @@ data class MainUiState(
     val telemetry: TelemetryAggregate = TelemetryAggregate(),
     val pathConfigs: List<PathConfigItem> = emptyList(),
     val sessions: List<SessionItem> = emptyList(),
+    val conns: List<ConnItem> = emptyList(),
     val globalConfig: GlobalConfigSnapshot? = null,
     val serverInfo: ServerInfo? = null,
     val internalUsers: List<InternalUser> = emptyList(),
@@ -122,6 +124,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             serverInfo = null,
+                            conns = emptyList(),
                             internalUsers = emptyList(),
                             authUsersUnsupported = false,
                             recordings = emptyList(),
@@ -141,6 +144,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             runtimePaths = emptyList(),
                             pathConfigs = emptyList(),
                             sessions = emptyList(),
+                            conns = emptyList(),
                             globalConfig = null,
                             serverInfo = null,
                             internalUsers = emptyList(),
@@ -365,6 +369,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val sessions = if (includeHeavy) {
                 runCatching { repository.fetchAllSessions(profile) }.getOrNull()
             } else null
+            val conns = if (includeHeavy) {
+                runCatching { repository.fetchAllConns(profile) }.getOrNull()
+            } else null
             val globalCfg = if (includeHeavy && (_uiState.value.globalConfig == null || manual)) {
                 runCatching { repository.fetchGlobalConfig(profile) }.getOrNull()
             } else null
@@ -391,6 +398,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     telemetry = telemetry,
                     pathConfigs = configs ?: state.pathConfigs,
                     sessions = sessions ?: state.sessions,
+                    conns = conns ?: state.conns,
                     globalConfig = globalCfg ?: state.globalConfig,
                     serverInfo = serverInfo ?: state.serverInfo,
                     preview = state.preview.copy(pathName = autoPickedPath),
@@ -453,6 +461,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 repository.kickSession(profile, session)
                 _messages.tryEmit("Đã ngắt kết nối ${session.protocol.label} (${session.remoteAddr})")
+                pollOnce(profile, includeHeavy = true, manual = true)
+            } catch (e: Exception) {
+                _messages.tryEmit("Lỗi ngắt kết nối: ${e.message}")
+            }
+        }
+    }
+
+    // #10: ngắt một 'conn' (kết nối vận chuyển RTSP/RTMP/SRT) — kể cả conn chưa có session.
+    fun kickConn(conn: ConnItem) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            try {
+                repository.kickConn(profile, conn)
+                _messages.tryEmit("Đã ngắt kết nối ${conn.protocol.label} (${conn.remoteAddr})")
                 pollOnce(profile, includeHeavy = true, manual = true)
             } catch (e: Exception) {
                 _messages.tryEmit("Lỗi ngắt kết nối: ${e.message}")

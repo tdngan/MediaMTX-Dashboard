@@ -1,6 +1,7 @@
 package vn.id.tdngan.mediamtxdashboard.data.remote
 
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
+import vn.id.tdngan.mediamtxdashboard.data.model.ConnItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
@@ -16,6 +17,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.RecordingSegment
 import vn.id.tdngan.mediamtxdashboard.data.model.ServerInfo
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionItem
 import vn.id.tdngan.mediamtxdashboard.data.model.SessionProtocol
+import vn.id.tdngan.mediamtxdashboard.data.model.SrtConnStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -300,6 +302,83 @@ class MediaMtxApiClient {
         if (freshError == null) return
         // Server cu khong co endpoint moi (404) -> thu lai voi endpoint cu neu con ton tai.
         val legacy = protocol.legacyKickEndpoint
+        if (legacy != null && freshError is MediaMtxApiException && freshError.statusCode == 404) {
+            execute(profile, "$legacy$id", method = "POST")
+            return
+        }
+        throw freshError
+    }
+
+    // #10: liệt kê 'conns' (kết nối tầng vận chuyển) của RTSP/RTMP/SRT — MediaMTX >= 1.22
+    // tách conns khỏi sessions; conn chưa SETUP (kể cả kết nối TCP thô) vẫn được liệt kê.
+    // Protocol bị tắt trên server (vd rtsps/rtmps) -> 404 -> allow404 trả null -> bỏ qua.
+    suspend fun listAllConns(profile: ServerProfileEntity): List<ConnItem> {
+        val conns = mutableListOf<ConnItem>()
+        for (protocol in SessionProtocol.entries) {
+            val connList = protocol.connListEndpoint ?: continue
+            val text = runCatching {
+                val fresh = execute(profile, "$connList?page=0&itemsPerPage=200", allow404 = true)
+                if (fresh != null) {
+                    fresh
+                } else {
+                    protocol.connLegacyListEndpoint
+                        ?.let { execute(profile, "$it?page=0&itemsPerPage=200", allow404 = true) }
+                }
+            }.getOrNull() ?: continue
+            val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
+            val items = root.optJSONArray("items") ?: continue
+            for (i in 0 until items.length()) {
+                val obj = items.optJSONObject(i) ?: continue
+                conns.add(
+                    ConnItem(
+                        id = obj.optString("id").ifBlank { "${protocol.name.lowercase()}-$i" },
+                        protocol = protocol,
+                        remoteAddr = obj.optString("remoteAddr", "—"),
+                        path = obj.optString("path", "").ifBlank { "—" },
+                        state = obj.optString("state", "").ifBlank { "active" },
+                        created = obj.optString("created").takeIf { !obj.isNull("created") && it.isNotBlank() },
+                        user = obj.optString("user").takeIf { !obj.isNull("user") && it.isNotBlank() },
+                        sessionId = obj.optString("session").takeIf { !obj.isNull("session") && it.isNotBlank() },
+                        tunnel = obj.optString("tunnel").takeIf { !obj.isNull("tunnel") && it.isNotBlank() },
+                        inboundBytes = obj.optLong("inboundBytes", obj.optLong("bytesReceived", 0L)),
+                        outboundBytes = obj.optLong("outboundBytes", obj.optLong("bytesSent", 0L)),
+                        srtStats = if (protocol == SessionProtocol.SRT) parseSrtStats(obj) else null,
+                    )
+                )
+            }
+        }
+        return conns
+    }
+
+    // Stats SRT: chỉ lấy các trường thiết yếu cho giám sát chất lượng link.
+    private fun parseSrtStats(obj: JSONObject): SrtConnStats? {
+        fun d(key: String) = (obj.opt(key) as? Number)?.toDouble()
+        fun l(key: String) = (obj.opt(key) as? Number)?.toLong()
+        return SrtConnStats(
+            rttMs = d("msRTT"),
+            receiveLossRate = d("packetsReceivedLossRate"),
+            sendLossRate = d("packetsSendLossRate"),
+            sendMbps = d("mbpsSendRate"),
+            receiveMbps = d("mbpsReceiveRate"),
+            linkCapacityMbps = d("mbpsLinkCapacity"),
+            packetsSent = l("packetsSent"),
+            packetsReceived = l("packetsReceived"),
+            retransmits = l("packetsReceivedRetrans"),
+            bytesSent = l("bytesSent"),
+            bytesReceived = l("bytesReceived"),
+        )
+    }
+
+    suspend fun kickConn(profile: ServerProfileEntity, conn: ConnItem) {
+        val protocol = conn.protocol
+        val endpoint = protocol.connKickEndpoint
+            ?: throw MediaMtxApiException("Không hỗ trợ ngắt kết nối ${protocol.label}")
+        val id = encodePathName(conn.id)
+        val freshError = runCatching {
+            execute(profile, "$endpoint$id", method = "POST")
+        }.exceptionOrNull()
+        if (freshError == null) return
+        val legacy = protocol.connLegacyKickEndpoint
         if (legacy != null && freshError is MediaMtxApiException && freshError.statusCode == 404) {
             execute(profile, "$legacy$id", method = "POST")
             return

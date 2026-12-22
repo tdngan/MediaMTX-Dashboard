@@ -52,15 +52,26 @@ enum class SessionProtocol(
     val legacyListEndpoint: String?,
     val kickEndpoint: String,
     val legacyKickEndpoint: String?,
+    // MediaMTX >= 1.22 tách 'conns' (kết nối tầng vận chuyển) khỏi 'sessions' cho RTSP;
+    // RTMP/RTMPS/SRT vốn đã dùng conns làm đơn vị nên connList trùng với listEndpoint.
+    // Server cũ trả 404 -> lùi về endpoint cũ; protocol không có conns (WebRTC/HLS/MoQ) -> null.
+    val connListEndpoint: String? = null,
+    val connLegacyListEndpoint: String? = null,
+    val connKickEndpoint: String? = null,
+    val connLegacyKickEndpoint: String? = null,
 ) {
     // MediaMTX >= 1.22: /v3/<proto>/sessions|conns/... (OpenAPI 60 operations).
-    // Endpoint 'legacy' chi duoc dung khi server cu tra 404 ve endpoint moi.
+    // Endpoint 'legacy' chỉ được dùng khi server cũ trả 404 về endpoint mới.
     RTSP(
         "RTSP",
         "/v3/rtsp/sessions/list",
         "/v3/rtspsessions/list",
         "/v3/rtsp/sessions/kick/",
         "/v3/rtspsessions/kick/",
+        "/v3/rtsp/conns/list",
+        null,
+        "/v3/rtsp/conns/kick/",
+        null,
     ),
     RTSPS(
         "RTSPS",
@@ -68,6 +79,10 @@ enum class SessionProtocol(
         "/v3/rtspssessions/list",
         "/v3/rtsps/sessions/kick/",
         "/v3/rtspssessions/kick/",
+        "/v3/rtsps/conns/list",
+        null,
+        "/v3/rtsps/conns/kick/",
+        null,
     ),
     RTMP(
         "RTMP",
@@ -75,9 +90,17 @@ enum class SessionProtocol(
         "/v3/rtmpconns/list",
         "/v3/rtmp/conns/kick/",
         "/v3/rtmpconns/kick/",
+        "/v3/rtmp/conns/list",
+        "/v3/rtmpconns/list",
+        "/v3/rtmp/conns/kick/",
+        "/v3/rtmpconns/kick/",
     ),
     RTMPS(
         "RTMPS",
+        "/v3/rtmps/conns/list",
+        "/v3/rtmpsconns/list",
+        "/v3/rtmps/conns/kick/",
+        "/v3/rtmpsconns/kick/",
         "/v3/rtmps/conns/list",
         "/v3/rtmpsconns/list",
         "/v3/rtmps/conns/kick/",
@@ -92,6 +115,10 @@ enum class SessionProtocol(
     ),
     SRT(
         "SRT",
+        "/v3/srt/conns/list",
+        "/v3/srtconns/list",
+        "/v3/srt/conns/kick/",
+        "/v3/srtconns/kick/",
         "/v3/srt/conns/list",
         "/v3/srtconns/list",
         "/v3/srt/conns/kick/",
@@ -111,6 +138,9 @@ enum class SessionProtocol(
         "/v3/moq/sessions/kick/",
         null,
     ),
+    ;
+
+    val hasConns: Boolean get() = connListEndpoint != null
 }
 
 data class SessionItem(
@@ -124,6 +154,46 @@ data class SessionItem(
     val bytesSent: Long,
 ) {
     val canKick: Boolean get() = protocol.kickEndpoint.isNotBlank()
+}
+
+// Chỉ số chất lượng link SRT (#5 SRT monitor) — từ /v3/srt/conns/list (MediaMTX >= 1.22).
+// Lưu ý: mbpsMaxBW = -1 nghĩa là không giới hạn (không đưa vào model); msRTT có thể cực nhỏ
+// (loopback ~1e-6 ms) — UI làm tròn và hiển thị "<0.01" khi quá nhỏ.
+data class SrtConnStats(
+    val rttMs: Double?,
+    val receiveLossRate: Double?,
+    val sendLossRate: Double?,
+    val sendMbps: Double?,
+    val receiveMbps: Double?,
+    val linkCapacityMbps: Double?,
+    val packetsSent: Long?,
+    val packetsReceived: Long?,
+    val retransmits: Long?,
+    val bytesSent: Long?,
+    val bytesReceived: Long?,
+)
+
+// 'Conn' = kết nối tầng vận chuyển mà MediaMTX >= 1.22 tách riêng khỏi 'session'.
+// - RTSP conn: không có path/state/user; có sessionId (uuid — null nếu chưa SETUP) và tunnel.
+// - RTMP conn: đầy đủ path/state(publish|read)/user.
+// - SRT conn: đầy đủ + stats chi tiết (SrtConnStats); publish và read là 2 conn riêng biệt.
+// Đã test thực tế trên MediaMTX v1.22.1 (conns-phase1.sh / srt-stats.sh / authfail-kick-test.sh).
+data class ConnItem(
+    val id: String,
+    val protocol: SessionProtocol,
+    val remoteAddr: String,
+    val path: String,
+    val state: String,
+    val created: String?,
+    val user: String?,
+    val sessionId: String?,
+    val tunnel: String?,
+    val inboundBytes: Long,
+    val outboundBytes: Long,
+    val srtStats: SrtConnStats?,
+) {
+    val canKick: Boolean get() = protocol.connKickEndpoint != null
+    val isSrt: Boolean get() = protocol == SessionProtocol.SRT
 }
 
 data class GlobalConfigSnapshot(
