@@ -104,6 +104,11 @@ fun VideoPreviewCard(
 ) {
     val context = LocalContext.current
     val resolvedUrl = preview.resolveStreamUrl(profile)
+    // Không gửi header Authorization của profile cho URL CUSTOM (host bất kỳ —
+    // nguy cơ lộ credential sang server khác). URL HLS/RTSP luôn build từ profile
+    // nên an toàn khi gửi.
+    val authHeader =
+        if (preview.protocol == StreamProtocol.CUSTOM) null else profile?.basicAuthHeader()
     var isFullscreen by remember { mutableStateOf(false) }
     var showCustomUrlDialog by remember { mutableStateOf(false) }
 
@@ -244,6 +249,7 @@ fun VideoPreviewCard(
                                     streamUrl = resolvedUrl,
                                     isRtsp = resolvedUrl.startsWith("rtsp://", ignoreCase = true) ||
                                         resolvedUrl.startsWith("rtsps://", ignoreCase = true),
+                                    authHeader = authHeader,
                                     reloadNonce = preview.reloadNonce,
                                     isFullscreen = false,
                                     onToggleFullscreen = { isFullscreen = true },
@@ -325,6 +331,7 @@ fun VideoPreviewCard(
                     streamUrl = resolvedUrl,
                     isRtsp = resolvedUrl.startsWith("rtsp://", ignoreCase = true) ||
                         resolvedUrl.startsWith("rtsps://", ignoreCase = true),
+                    authHeader = authHeader,
                     reloadNonce = preview.reloadNonce,
                     isFullscreen = true,
                     onToggleFullscreen = { isFullscreen = false },
@@ -360,6 +367,7 @@ fun VideoPreviewCard(
 private fun ExoPlayerSurface(
     streamUrl: String,
     isRtsp: Boolean,
+    authHeader: String?,
     reloadNonce: Int,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
@@ -394,6 +402,12 @@ private fun ExoPlayerSurface(
                 .setConnectTimeoutMs(8000)
                 .setReadTimeoutMs(10000)
                 .setAllowCrossProtocolRedirects(true)
+                .apply {
+                    // MediaMTX với authMethod: internal đòi Basic auth cho MỌI
+                    // request HLS — cả playlist lẫn segment (segment không cred
+                    // vẫn 401). Đã verify trên MediaMTX v1.22.1.
+                    authHeader?.let { addRequestProperty("Authorization", it) }
+                }
             HlsMediaSource.Factory(httpFactory)
                 .setAllowChunklessPreparation(true)
                 .createMediaSource(mediaItem)
