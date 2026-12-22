@@ -68,6 +68,7 @@ data class MainUiState(
     val runtimePaths: List<PathRuntimeItem> = emptyList(),
     val telemetry: TelemetryAggregate = TelemetryAggregate(),
     val pathConfigs: List<PathConfigItem> = emptyList(),
+    val pathDefaults: PathConfigItem? = null,
     val sessions: List<SessionItem> = emptyList(),
     val conns: List<ConnItem> = emptyList(),
     val globalConfig: GlobalConfigSnapshot? = null,
@@ -125,6 +126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             serverInfo = null,
                             conns = emptyList(),
+                            pathDefaults = null,
                             internalUsers = emptyList(),
                             authUsersUnsupported = false,
                             recordings = emptyList(),
@@ -143,6 +145,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             connectionState = ConnectionState.Disconnected,
                             runtimePaths = emptyList(),
                             pathConfigs = emptyList(),
+                            pathDefaults = null,
                             sessions = emptyList(),
                             conns = emptyList(),
                             globalConfig = null,
@@ -366,6 +369,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val configs = if (includeHeavy) {
                 runCatching { repository.fetchPathConfigs(profile) }.getOrNull()
             } else null
+            val pathDefaults = if (includeHeavy) {
+                runCatching { repository.fetchPathDefaults(profile) }.getOrNull()
+            } else null
             val sessions = if (includeHeavy) {
                 runCatching { repository.fetchAllSessions(profile) }.getOrNull()
             } else null
@@ -397,6 +403,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     runtimePaths = paths,
                     telemetry = telemetry,
                     pathConfigs = configs ?: state.pathConfigs,
+                    pathDefaults = pathDefaults ?: state.pathDefaults,
                     sessions = sessions ?: state.sessions,
                     conns = conns ?: state.conns,
                     globalConfig = globalCfg ?: state.globalConfig,
@@ -451,6 +458,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pollOnce(profile, includeHeavy = true, manual = true)
             } catch (e: Exception) {
                 _messages.tryEmit("Không thể xóa path: ${e.message}")
+            }
+        }
+    }
+
+    // #7: lưu mặc định cho path mới — PATCH merge từng phần; server trả 400 (vd
+    // 'invalid record format') sẽ hiện thông báo lỗi qua snackbar.
+    fun patchPathDefaults(item: PathConfigItem) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            try {
+                repository.patchPathDefaults(profile, item)
+                val refreshed = repository.fetchPathDefaults(profile)
+                _uiState.update { it.copy(pathDefaults = refreshed) }
+                _messages.tryEmit("Đã cập nhật mặc định cho path mới")
+            } catch (e: Exception) {
+                _messages.tryEmit("Lỗi lưu mặc định path: ${e.message}")
             }
         }
     }

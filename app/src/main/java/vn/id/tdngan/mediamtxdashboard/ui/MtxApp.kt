@@ -250,6 +250,8 @@ fun MtxDashboardApp(viewModel: MainViewModel = viewModel()) {
                                     onToggleAutoPoll = viewModel::toggleAutoPoll,
                                     onReloadGlobalConfig = viewModel::reloadGlobalConfig,
                                     onPatchGlobalConfig = viewModel::patchGlobalConfig,
+                                    onPatchPathDefaults = viewModel::patchPathDefaults,
+                                    onReloadPathDefaults = viewModel::refreshNow,
                                 )
                             }
                         }

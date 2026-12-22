@@ -92,6 +92,12 @@ class MediaMtxRepository(private val context: Context) {
     suspend fun deletePathConfig(profile: ServerProfileEntity, name: String) =
         api.deletePathConfig(profile, name)
 
+    suspend fun fetchPathDefaults(profile: ServerProfileEntity): PathConfigItem? =
+        api.getPathDefaults(profile)
+
+    suspend fun patchPathDefaults(profile: ServerProfileEntity, item: PathConfigItem) =
+        api.patchPathDefaults(profile, item)
+
     suspend fun fetchAllSessions(profile: ServerProfileEntity): List<SessionItem> =
         api.listAllSessions(profile)
 

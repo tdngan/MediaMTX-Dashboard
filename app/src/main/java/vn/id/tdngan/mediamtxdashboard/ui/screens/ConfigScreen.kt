@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import vn.id.tdngan.mediamtxdashboard.data.local.ServerProfileEntity
+import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.ui.components.ProtocolTag
 import vn.id.tdngan.mediamtxdashboard.ui.state.MainUiState
 import vn.id.tdngan.mediamtxdashboard.ui.theme.MtxTheme
@@ -63,6 +64,8 @@ fun ConfigScreen(
     onToggleAutoPoll: (Boolean) -> Unit,
     onReloadGlobalConfig: () -> Unit,
     onPatchGlobalConfig: (JSONObject) -> Unit,
+    onPatchPathDefaults: (PathConfigItem) -> Unit,
+    onReloadPathDefaults: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val mtx = MtxTheme.colors
@@ -76,6 +79,16 @@ fun ConfigScreen(
     var metricsEnabled by remember(cfg) { mutableStateOf(cfg?.metrics ?: false) }
     var pprofEnabled by remember(cfg) { mutableStateOf(cfg?.pprof ?: false) }
     var logLevel by remember(cfg) { mutableStateOf(cfg?.logLevel ?: "info") }
+
+    // #7: form 'Mặc định cho path mới' — remember(pd) tự đồng bộ lại khi server trả dữ liệu mới.
+    val pd = state.pathDefaults
+    var pdSource by remember(pd) { mutableStateOf(pd?.source ?: "publisher") }
+    var pdOnDemand by remember(pd) { mutableStateOf(pd?.sourceOnDemand ?: false) }
+    var pdRecord by remember(pd) { mutableStateOf(pd?.record ?: false) }
+    var pdFormat by remember(pd) { mutableStateOf(pd?.recordFormat ?: "fmp4") }
+    var pdMaxReaders by remember(pd) { mutableStateOf((pd?.maxReaders ?: 0).toString()) }
+    var pdRunInit by remember(pd) { mutableStateOf(pd?.runOnInit ?: "") }
+    var pdRunReady by remember(pd) { mutableStateOf(pd?.runOnReady ?: "") }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -268,6 +281,122 @@ fun ConfigScreen(
                                 Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Áp dụng cấu hình lên MediaMTX")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // #7: Mặc định cho path mới — GET/PATCH /v3/config/path-defaults.
+            // Đã test thực tế v1.22.1: PATCH merge từng phần; mặc định record=true được
+            // path MỚI kế thừa ngay (recording=True + segment xuất hiện trong recordings).
+            if (state.activeProfile != null) {
+                item(key = "path_defaults") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(1.dp, mtx.cardBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Mặc định cho path mới", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "/v3/config/path-defaults — áp dụng cho mọi path thêm sau này",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = onReloadPathDefaults) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "Tải lại mặc định path")
+                                }
+                            }
+                            if (pd == null) {
+                                Text(
+                                    "Chưa đọc được mặc định path — server cũ không có endpoint này, hoặc chưa tải (thử nút làm mới).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    value = pdSource,
+                                    onValueChange = { pdSource = it },
+                                    label = { Text("Nguồn (source): publisher / rtsp://… / wheel://…") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pd_source"),
+                                )
+                                ConfigSwitchRow(
+                                    "Phát theo yêu cầu (sourceOnDemand)",
+                                    "Server chỉ kéo nguồn khi có người xem — bị ép tắt khi source là publisher",
+                                    pdOnDemand,
+                                ) { pdOnDemand = it }
+                                ConfigSwitchRow(
+                                    "Tự động ghi hình (record)",
+                                    "Path mới tự ghi theo recordPath mặc định của server",
+                                    pdRecord,
+                                ) { pdRecord = it }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = pdFormat,
+                                        onValueChange = { pdFormat = it },
+                                        label = { Text("Định dạng ghi (fmp4 / mpegts)") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedTextField(
+                                        value = pdMaxReaders,
+                                        onValueChange = { pdMaxReaders = it.filter { c -> c.isDigit() } },
+                                        label = { Text("Max readers (0 = không giới hạn)") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = pdRunInit,
+                                    onValueChange = { pdRunInit = it },
+                                    label = { Text("runOnInit — lệnh chạy khi path khởi động") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = pdRunReady,
+                                    onValueChange = { pdRunReady = it },
+                                    label = { Text("runOnReady — lệnh chạy khi path sẵn sàng") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Button(
+                                    onClick = {
+                                        onPatchPathDefaults(
+                                            pd.copy(
+                                                source = pdSource,
+                                                sourceOnDemand = pdOnDemand,
+                                                record = pdRecord,
+                                                recordFormat = pdFormat,
+                                                maxReaders = pdMaxReaders.toIntOrNull() ?: 0,
+                                                runOnInit = pdRunInit,
+                                                runOnReady = pdRunReady,
+                                            )
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("apply_path_defaults_button"),
+                                ) {
+                                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Áp dụng mặc định path")
+                                }
                             }
                         }
                     }

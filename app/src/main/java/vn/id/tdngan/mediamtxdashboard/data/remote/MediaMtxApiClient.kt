@@ -209,11 +209,12 @@ class MediaMtxApiClient {
         return result
     }
 
-    suspend fun addPathConfig(profile: ServerProfileEntity, item: PathConfigItem) {
+    // Payload chung cho paths/add, paths/patch và path-defaults/patch (MediaMTX >= 1.22).
+    private fun pathConfPayload(item: PathConfigItem): JSONObject {
         val source = item.source.trim().ifBlank { "publisher" }
-        val payload = JSONObject().apply {
+        return JSONObject().apply {
             put("source", source)
-            // MediaMTX >= 1.22 tra 400 ('sourceOnDemand' is useless) khi source la 'publisher'.
+            // MediaMTX >= 1.22 trả 400 ('sourceOnDemand' is useless) khi source là 'publisher'.
             put("sourceOnDemand", if (source == "publisher") false else item.sourceOnDemand)
             put("record", item.record)
             if (item.recordFormat.isNotBlank()) put("recordFormat", item.recordFormat)
@@ -221,31 +222,55 @@ class MediaMtxApiClient {
             put("runOnReady", item.runOnReady.trim())
             put("maxReaders", item.maxReaders.coerceAtLeast(0))
         }
+    }
+
+    suspend fun addPathConfig(profile: ServerProfileEntity, item: PathConfigItem) {
         execute(
             profile = profile,
             endpoint = "/v3/config/paths/add/${encodePathName(item.name.trim())}",
             method = "POST",
-            jsonBody = payload.toString(),
+            jsonBody = pathConfPayload(item).toString(),
         )
     }
 
     suspend fun patchPathConfig(profile: ServerProfileEntity, item: PathConfigItem) {
-        val source = item.source.trim().ifBlank { "publisher" }
-        val payload = JSONObject().apply {
-            put("source", source)
-            // MediaMTX >= 1.22 tra 400 ('sourceOnDemand' is useless) khi source la 'publisher'.
-            put("sourceOnDemand", if (source == "publisher") false else item.sourceOnDemand)
-            put("record", item.record)
-            if (item.recordFormat.isNotBlank()) put("recordFormat", item.recordFormat)
-            put("runOnInit", item.runOnInit.trim())
-            put("runOnReady", item.runOnReady.trim())
-            put("maxReaders", item.maxReaders.coerceAtLeast(0))
-        }
         execute(
             profile = profile,
             endpoint = "/v3/config/paths/patch/${encodePathName(item.name.trim())}",
             method = "PATCH",
-            jsonBody = payload.toString(),
+            jsonBody = pathConfPayload(item).toString(),
+        )
+    }
+
+    // #7: cấu hình mặc định cho các path MỚI trên server.
+    // GET: trả PathConf đầy đủ (name=""); server cũ không có endpoint -> null (UI ẩn form).
+    // PATCH: merge từng phần (đã test: chỉ gửi maxReaders thì record giữ nguyên);
+    // giá trị sai -> 400 {"status":"error","error":"invalid record format 'xyz'"} —
+    // MediaMtxApiException mang thông báo này hiện qua snackbar là đủ.
+    suspend fun getPathDefaults(profile: ServerProfileEntity): PathConfigItem? {
+        val text = runCatching {
+            execute(profile, "/v3/config/path-defaults/get", allow404 = true)
+        }.getOrNull() ?: return null
+        val obj = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        return PathConfigItem(
+            name = obj.optString("name", ""),
+            source = obj.optString("source", "publisher"),
+            sourceOnDemand = obj.optBoolean("sourceOnDemand", false),
+            record = obj.optBoolean("record", false),
+            recordFormat = obj.optString("recordFormat", "fmp4"),
+            runOnInit = obj.optString("runOnInit", ""),
+            runOnReady = obj.optString("runOnReady", ""),
+            maxReaders = obj.optInt("maxReaders", 0),
+            rawJson = obj.toString(2),
+        )
+    }
+
+    suspend fun patchPathDefaults(profile: ServerProfileEntity, item: PathConfigItem) {
+        execute(
+            profile = profile,
+            endpoint = "/v3/config/path-defaults/patch",
+            method = "PATCH",
+            jsonBody = pathConfPayload(item).toString(),
         )
     }
 
