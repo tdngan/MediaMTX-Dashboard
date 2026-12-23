@@ -9,15 +9,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,10 +62,11 @@ fun ServerProfileSheet(
     onSave: (ServerProfileEntity) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // Fix jitter/bounce khi cuộn nội dung sheet (issuetracker 486562294): hoist
-    // scrollState + nested scroll connection nuốt delta thừa trước khi sheet nhận.
+    // Fix jitter/bounce khi cuộn nội dung sheet (issuetracker 486562294): nested
+    // scroll connection nuốt MỌI delta thừa nên không gì lọt sang sheet; đóng sheet
+    // bằng drag handle trên đỉnh, nút X, chạm ra ngoài hoặc phím back.
     val scrollState = rememberScrollState()
-    val sheetScrollConnection = rememberBottomSheetScrollConnection(scrollState)
+    val sheetScrollConnection = rememberBottomSheetScrollConnection()
 
     var name by remember(editing) { mutableStateOf(editing?.name ?: "") }
     var apiBaseUrl by remember(editing) { mutableStateOf(editing?.apiBaseUrl ?: "") }
@@ -102,6 +104,7 @@ fun ServerProfileSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             modifier = Modifier
@@ -124,7 +127,17 @@ fun ServerProfileSheet(
                 Text(
                     text = if (editing == null) "Kết nối máy chủ MediaMTX" else "Sửa thông tin máy chủ",
                     style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("close_server_sheet_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Đóng",
+                    )
+                }
             }
 
             Text(
@@ -333,36 +346,23 @@ fun ServerProfileSheet(
 // bên trong không hấp thụ hết sẽ "loạt" sang drag anchored của sheet khiến sheet nảy
 // lên xuống, vuốt đóng phải mất nhiều lần.
 //
-// Chiến lược ( đối chiếu theo báo cáo bug + mở rộng cho chiều xuống ):
-//  - Delta thừa hướng lên (available.y < 0 — cuộn/fling về phía cuối list): luôn nuốt
-//    → sheet không bao giờ nhận → hết nảy tại biên.
-//  - Delta thừa hướng xuống (available.y > 0 — hướng đóng): chỉ truyền cho sheet khi
-//    list đã lên đỉnh; list còn cuộn được thì nuốt để cuộn và drag sheet không đánh
-//    nhau. Kết quả: một vuốt từ trên xuống sẽ cuộn list về đỉnh, xong sheet bám theo
-//    ngón tay và đóng ngay — không còn nhảy tưng tưng.
-private class BottomSheetScrollConnection(
-    private val scrollState: ScrollState,
-) : NestedScrollConnection {
+// Chiến lược: NUỐT VÔ ĐIỀU KIỆN mọi delta/fling thừa (scroll + fling) tại biên list
+// để không gì lọt sang sheet từ cuộn nội dung — sheet chỉ đóng bằng drag handle ở
+// đỉnh (vùng sạch, không xung đột cuộn — một vuốt mượt), nút X, chạm ra ngoài hoặc
+// phím back. Cách này dứt điểm jitter bất kể quy ước dấu của delta.
+private class BottomSheetScrollConnection : NestedScrollConnection {
     override fun onPostScroll(
         consumed: Offset,
         available: Offset,
         source: NestedScrollSource,
-    ): Offset = when {
-        available.y < 0f -> available // hướng lên: nuốt (fix chính của issuetracker)
-        scrollState.value <= 0 -> Offset.Zero // hướng xuống + list đỉnh: nhường sheet đóng
-        else -> available // hướng xuống + list còn cuộn được: nuốt, tránh đánh nhau
-    }
+    ): Offset = available // nuốt toàn bộ delta thừa
 
     override suspend fun onPostFling(
         consumed: Velocity,
         available: Velocity,
-    ): Velocity = when {
-        available.y < 0f -> available
-        scrollState.value <= 0 -> Velocity.Zero
-        else -> available
-    }
+    ): Velocity = available // nuốt toàn bộ fling thừa
 }
 
 @Composable
-private fun rememberBottomSheetScrollConnection(scrollState: ScrollState): NestedScrollConnection =
-    remember(scrollState) { BottomSheetScrollConnection(scrollState) }
+private fun rememberBottomSheetScrollConnection(): NestedScrollConnection =
+    remember { BottomSheetScrollConnection() }
