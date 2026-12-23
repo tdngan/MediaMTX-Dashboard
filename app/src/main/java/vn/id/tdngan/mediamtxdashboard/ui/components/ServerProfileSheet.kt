@@ -65,6 +65,7 @@ fun ServerProfileSheet(
     var username by remember(editing) { mutableStateOf(editing?.username ?: "") }
     var password by remember(editing) { mutableStateOf(editing?.password ?: "") }
     var useHttpsStreams by remember(editing) { mutableStateOf(editing?.useHttpsForStreams ?: false) }
+    var visibilityRules by remember(editing) { mutableStateOf(editing?.pathVisibilityRules ?: "") }
     var passwordVisible by remember { mutableStateOf(false) }
 
     fun buildCandidate(): ServerProfileEntity {
@@ -79,6 +80,7 @@ fun ServerProfileSheet(
             username = username.trim(),
             password = password,
             useHttpsForStreams = useHttpsStreams,
+            pathVisibilityRules = visibilityRules.trim(),
             isActive = true,
             lastConnectedAt = System.currentTimeMillis(),
         )
@@ -231,6 +233,30 @@ fun ServerProfileSheet(
                     onCheckedChange = { useHttpsStreams = it },
                 )
             }
+
+            OutlinedTextField(
+                value = visibilityRules,
+                onValueChange = { visibilityRules = it },
+                label = { Text("Path hiển thị (tùy chọn)") },
+                placeholder = {
+                    Text(
+                        "Mỗi dòng một quy tắc:\n" +
+                            "~^114cam\\w+$   (regex, khớp một phần)\n" +
+                            "114camtruoc        (tiền tố)\n" +
+                            "!114camsau          (loại trừ)"
+                    )
+                },
+                minLines = 3,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("path_visibility_input"),
+            )
+            Text(
+                text = "Để trống = hiện tất cả path. Quy tắc chỉ lọc giao diện trong app " +
+                    "(path ẩn không xuất hiện ở mọi danh sách); phân quyền phía server giữ nguyên.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             if (testMessage != null) {
                 val isOk = testMessage.startsWith("Kết nối thành công")

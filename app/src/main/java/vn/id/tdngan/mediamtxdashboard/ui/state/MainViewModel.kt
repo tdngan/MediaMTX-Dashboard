@@ -13,6 +13,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
 import vn.id.tdngan.mediamtxdashboard.data.model.PathReader
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.PathVisibility
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
 import vn.id.tdngan.mediamtxdashboard.data.model.Recording
@@ -366,21 +367,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         if (manual) _uiState.update { it.copy(isRefreshing = true) }
         val startMs = System.currentTimeMillis()
+        // show/hide: quy tắc lọc path theo profile (xem PathVisibility) — áp cho mọi danh sách path.
+        val rules = profile.pathVisibilityRules
         try {
-            val (paths, telemetry) = repository.fetchRuntimePaths(profile)
+            val (paths, telemetry) = repository.fetchRuntimePaths(profile, rules)
             val latencyMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
 
             val configs = if (includeHeavy) {
-                runCatching { repository.fetchPathConfigs(profile) }.getOrNull()
+                runCatching { repository.fetchPathConfigs(profile) }
+                    .getOrNull()
+                    ?.filter { PathVisibility.isVisible(it.name, rules) }
             } else null
             val pathDefaults = if (includeHeavy) {
                 runCatching { repository.fetchPathDefaults(profile) }.getOrNull()
             } else null
             val sessions = if (includeHeavy) {
-                runCatching { repository.fetchAllSessions(profile) }.getOrNull()
+                runCatching { repository.fetchAllSessions(profile) }
+                    .getOrNull()
+                    ?.filter { PathVisibility.isVisible(it.path, rules) }
             } else null
             val conns = if (includeHeavy) {
-                runCatching { repository.fetchAllConns(profile) }.getOrNull()
+                runCatching { repository.fetchAllConns(profile) }
+                    .getOrNull()
+                    ?.filter { PathVisibility.isVisible(it.path, rules) }
             } else null
             val globalCfg = if (includeHeavy && (_uiState.value.globalConfig == null || manual)) {
                 runCatching { repository.fetchGlobalConfig(profile) }.getOrNull()
@@ -564,6 +573,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isLoadingRecordings = true, recordingsUnsupported = false) }
             try {
                 val list = repository.fetchRecordings(profile)
+                    .filter { PathVisibility.isVisible(it.name, profile.pathVisibilityRules) }
                 _uiState.update { it.copy(recordings = list, isLoadingRecordings = false) }
             } catch (e: Exception) {
                 // 404 = server cũ không có endpoint recordings → hiện hướng dẫn, không báo lỗi.
@@ -590,6 +600,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openPathDetail(name: String) {
         if (name.isBlank()) return
         val profile = _uiState.value.activeProfile ?: return
+        // Path bị quy tắc profile ẩn thì không mở chi tiết (chống rò qua state cũ).
+        if (!PathVisibility.isVisible(name, profile.pathVisibilityRules)) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(

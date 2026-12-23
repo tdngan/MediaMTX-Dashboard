@@ -11,6 +11,7 @@ import vn.id.tdngan.mediamtxdashboard.data.model.ForwardDestItem
 import vn.id.tdngan.mediamtxdashboard.data.model.GlobalConfigSnapshot
 import vn.id.tdngan.mediamtxdashboard.data.model.PathConfigItem
 import vn.id.tdngan.mediamtxdashboard.data.model.PathRuntimeItem
+import vn.id.tdngan.mediamtxdashboard.data.model.PathVisibility
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUser
 import vn.id.tdngan.mediamtxdashboard.data.model.InternalUserInput
 import vn.id.tdngan.mediamtxdashboard.data.model.PathDetail
@@ -76,8 +77,11 @@ class MediaMtxRepository(private val context: Context) {
 
     suspend fun fetchRuntimePaths(
         profile: ServerProfileEntity,
+        visibilityRules: String = "",
     ): Pair<List<PathRuntimeItem>, TelemetryAggregate> {
+        // Lọc TRƯỚC khi tính telemetry để path bị ẩn không rò vào tổng RX/TX.
         val raw = api.listRuntimePaths(profile)
+            .filter { PathVisibility.isVisible(it.name, visibilityRules) }
         return bitrateCalculator.enrich(raw)
     }
 

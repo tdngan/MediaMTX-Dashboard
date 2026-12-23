@@ -18,6 +18,9 @@ data class ServerProfileEntity(
     val password: String = "",
     val pollIntervalSeconds: Int = 2,
     val useHttpsForStreams: Boolean = false,
+    // Show/hide path theo profile — lọc thuần trong app (xem PathVisibility).
+    // Trống = hiện tất cả; mỗi dòng: ~regex | tiền tố | !loại trừ.
+    val pathVisibilityRules: String = "",
     val isActive: Boolean = false,
     val lastConnectedAt: Long = 0L,
 ) {
